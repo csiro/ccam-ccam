@@ -7,7 +7,6 @@ PRIVATE
 
 CONTAINS
 
-  
   SUBROUTINE dryLeaf( dels, rad, rough, air, met,                                &
        veg, canopy, soil, ssnow, dsx,                             &
        fwsoil, tlfx,  tlfy,  ecy, hcy,                            &
@@ -62,12 +61,12 @@ IMPLICIT NONE
          tlfx,       & ! leaf temp prev. iter (K)
          tlfy          ! leaf temp (K)
 
-    REAL(r_2),INTENT(INOUT), DIMENSION(:) ::                                    &
+    REAL(R_2),INTENT(INOUT), DIMENSION(:) ::                                    &
          ecy,        & ! lat heat fl dry big leaf
          hcy,        & ! veg. sens heat
-         rny           !
+         rny         !& !
 
-    REAL(r_2),INTENT(INOUT), DIMENSION(:,:) ::                                  &
+    REAL(R_2),INTENT(INOUT), DIMENSION(:,:) ::                                  &
          gbhu,       & ! forcedConvectionBndryLayerCond
          gbhf,       & ! freeConvectionBndryLayerCond
          csx           ! leaf surface CO2 concentration
@@ -90,28 +89,28 @@ IMPLICIT NONE
          co2cp3 = 0.0,  & ! CO2 compensation pt C3
          jtomol = 4.6e-6  ! Convert from J to Mol for light
 
-    real :: &
-         conkct,        & ! Michaelis Menton const.
-         conkot,        & ! Michaelis Menton const.    
-         tdiff,         & ! leaf air temp diff.    
-         gras,          & ! Grashof coeff
-         evapfb,        & !
-         gwwet,         & ! cond for water for a wet canopy
-         ghrwet,        & ! wet canopy cond: heat & thermal rad
-         ccfevw,        & ! limitation term for wet canopy evaporation rate
-         temp             !
-    
     REAL, DIMENSION(mp) ::                                                      &
+         conkct,        & ! Michaelis Menton const.
+         conkot,        & ! Michaelis Menton const.
          cx1,           & ! "d_{3}" in Wang and Leuning,
          cx2,           & !     1998, appendix E
+         tdiff,         & ! leaf air temp diff.
          tlfxx,         & ! leaf temp of current iteration (K)
          abs_deltlf,    & ! ABS(deltlf)
          deltlf,        & ! deltlfy of prev iter.
          deltlfy,       & ! del temp successive iter.
-         sum_gbh
+         gras,          & ! Grashof coeff
+         evapfb,        & !
+         gwwet,         & ! cond for water for a wet canopy
+         ghrwet,        & ! wet canopy cond: heat & thermal rad
+         sum_gbh,       & !
+         ccfevw,        & ! limitation term for
+                                ! wet canopy evaporation rate
+         temp             !
 
     REAL(r_2), DIMENSION(mp)  ::                                                &
          ecx,        & ! lat. hflux big leaf
+         ecx_t,      & ! lat. hflux big leaf
          hcx,        & ! sens heat fl big leaf prev iteration
          rnx,        & ! net rad prev timestep
          fwsoil_coef   !
@@ -139,11 +138,8 @@ IMPLICIT NONE
                                 ! xleuning,   & ! leuning stomatal coeff
          gs_coeff,   & ! stom coeff, Ticket #56
          psycst,     & ! modified pych. constant
-         frac42        ! 2D frac4
-    
-    REAL :: &
-         temp21,     &
-         temp22
+         frac42,     & ! 2D frac4
+         temp2
 
     REAL, DIMENSION(:,:), POINTER :: gswmin ! min stomatal conductance
 
@@ -151,12 +147,13 @@ IMPLICIT NONE
 
     INTEGER :: i, j, k, kk  ! iteration count
     REAL :: vpd, g1 ! Ticket #56
+    REAL, DIMENSION(mp,mf)  ::                                                  &
+         xleuning    ! leuning stomatal coeff
 
     REAL :: medlyn_lim  !INH 2018: should be a parameter in long-term
 
 #ifdef CCAM
-    real, dimension(mp,mf) :: tmp3
-    real(r_2), dimension(ms) :: tmp11, tmp12, tmp13, tmp14, tmp15
+    real, dimension(mp,mf) :: tmp1, tmp2, tmp3, tmp4
 #endif
 
     ! END header
@@ -188,14 +185,8 @@ IMPLICIT NONE
     ! weight min stomatal conductance by C3 an C4 plant fractions
     frac42 = SPREAD(veg%frac4, 2, mf) ! frac C4 plants
     gsw_term = SPREAD(veg%gswmin,2,mf)
-    IF(cable_user%GS_SWITCH == 'medlyn') THEN
-      do i = 1,mp
-        gswmin(i,:) = veg%g0(i)
-      end do
-    else
-      lower_limit2 = rad%scalex * gsw_term
-      gswmin = MAX(1.e-6,lower_limit2)
-    end if  
+    lower_limit2 = rad%scalex * gsw_term
+    gswmin = MAX(1.e-6,lower_limit2)
 
     gw = 1.0e-3 ! default values of conductance
     gh = 1.0e-3
@@ -206,6 +197,7 @@ IMPLICIT NONE
     abs_deltlf = 999.0
 
 
+    gras = 1.0e-6
     an_y= 0.0
     hcx = 0.0              ! init sens heat iteration memory variable
     hcy = 0.0
@@ -217,6 +209,8 @@ IMPLICIT NONE
     ssnow%evapfbl = 0.0
 
     ghwet = 1.0e-3
+    gwwet = 1.0e-3
+    ghrwet= 1.0e-3
     canopy%fevw = 0.0
     canopy%fhvw = 0.0
     sum_gbh = SUM((gbhu+gbhf),2)
@@ -241,91 +235,84 @@ IMPLICIT NONE
     !kdcorbin, 08/10 - doing all points all the time
     DO WHILE (k < CMAXITER)
        k = k + 1
-
        DO i=1,mp
+
           IF (canopy%vlaiw(i) > CLAI_THRESH .AND. abs_deltlf(i) > 0.1) THEN
 
-             gras = 1.0e-6              
-             gwwet = 1.0e-3             
-             ghrwet= 1.0e-3             
-              
              ghwet(i) = 2.0   * sum_gbh(i)
-             gwwet = 1.075 * sum_gbh(i)
-             ghrwet = sum_rad_gradis(i) + ghwet(i)
+             gwwet(i) = 1.075 * sum_gbh(i)
+             ghrwet(i) = sum_rad_gradis(i) + ghwet(i)
 
              ! Calculate lat heat from wet canopy, may be neg.
              ! if dew on wet canopy to avoid excessive evaporation:
-             ccfevw = MIN(canopy%cansto(i) * air%rlam(i) / dels,             &
+             ccfevw(i) = MIN(canopy%cansto(i) * air%rlam(i) / dels,             &
                   2.0 / (1440.0 / (dels/60.0)) * air%rlam(i) )
 
              ! Grashof number (Leuning et al, 1995) eq E4:
-             gras = MAX(1.0e-6,                                              &
+             gras(i) = MAX(1.0e-6,                                              &
                   1.595E8* ABS( tlfx(i)-met%tvair(i))* (veg%dleaf(i)**3.0) )
 
              ! See Appendix E in (Leuning et al, 1995):
              gbhf(i,1) = rad%fvlai(i,1) * air%cmolar(i) * 0.5*Cdheat           &
-                  * ( gras**0.25 ) / veg%dleaf(i)
-             gbhf(i,1) = MAX( 1.e-6_r_2, gbhf(i,1) )
+                  * ( gras(i)**0.25 ) / veg%dleaf(i)
              gbhf(i,2) = rad%fvlai(i,2) * air%cmolar(i) * 0.5 * Cdheat         &
-                  * ( gras**0.25 ) / veg%dleaf(i)
-             gbhf(i,2) = MAX( 1.e-6_r_2, gbhf(i,2) )
+                  * ( gras(i)**0.25 ) / veg%dleaf(i)
+             gbhf(i,:) = MAX( 1.e-6_r_2, gbhf(i,:) )
 
              ! Conductance for heat:
-             gh(i,1) = 2.0 * (gbhu(i,1) + gbhf(i,1))
-             gh(i,2) = 2.0 * (gbhu(i,2) + gbhf(i,2))
+             gh(i,:) = 2.0 * (gbhu(i,:) + gbhf(i,:))
 
              ! Conductance for heat and longwave radiation:
-             ghr(i,1) = rad%gradis(i,1)+gh(i,1)
-             ghr(i,2) = rad%gradis(i,2)+gh(i,2)
+             ghr(i,:) = rad%gradis(i,:)+gh(i,:)
 
              ! Leuning 2002 (P C & E) equation for temperature response
              ! used for Vcmax for C3 plants:
-             temp =  xvcmxt3(tlfx(i)) * veg%vcmax(i) * (1.0-veg%frac4(i))
+             temp(i) =  xvcmxt3(tlfx(i)) * veg%vcmax(i) * (1.0-veg%frac4(i))
 
-             vcmxt3(i,1) = rad%scalex(i,1) * temp
-             vcmxt3(i,2) = rad%scalex(i,2) * temp
+             vcmxt3(i,1) = rad%scalex(i,1) * temp(i)
+             vcmxt3(i,2) = rad%scalex(i,2) * temp(i)
 
              ! Temperature response Vcmax, C4 plants (Collatz et al 1989):
-             temp = xvcmxt4(tlfx(i)-Ctfrz) * veg%vcmax(i) * veg%frac4(i)
-             vcmxt4(i,1) = rad%scalex(i,1) * temp
-             vcmxt4(i,2) = rad%scalex(i,2) * temp
+             temp(i) = xvcmxt4(tlfx(i)-Ctfrz) * veg%vcmax(i) * veg%frac4(i)
+             vcmxt4(i,1) = rad%scalex(i,1) * temp(i)
+             vcmxt4(i,2) = rad%scalex(i,2) * temp(i)
 
              ! Leuning 2002 (P C & E) equation for temperature response
              ! used for Jmax for C3 plants:
-             temp = xejmxt3(tlfx(i)) * veg%ejmax(i) * (1.0-veg%frac4(i))
-             ejmxt3(i,1) = rad%scalex(i,1) * temp
-             ejmxt3(i,2) = rad%scalex(i,2) * temp
+             temp(i) = xejmxt3(tlfx(i)) * veg%ejmax(i) * (1.0-veg%frac4(i))
+             ejmxt3(i,1) = rad%scalex(i,1) * temp(i)
+             ejmxt3(i,2) = rad%scalex(i,2) * temp(i)
 
              ! Difference between leaf temperature and reference temperature:
-             tdiff = tlfx(i) - CTREFK
+             tdiff(i) = tlfx(i) - CTREFK
 
              ! Michaelis menten constant of Rubisco for CO2:
-             conkct = veg%conkc0(i) * EXP( ( veg%ekc(i) / (Crgas*Ctrefk) ) &
+             conkct(i) = veg%conkc0(i) * EXP( ( veg%ekc(i) / (Crgas*Ctrefk) ) &
                   * ( 1.0 - Ctrefk/tlfx(i) ) )
 
              ! Michaelis menten constant of Rubisco for oxygen:
-             conkot = veg%conko0(i) * EXP( ( veg%eko(i) / (Crgas*Ctrefk) ) &
+             conkot(i) = veg%conko0(i) * EXP( ( veg%eko(i) / (Crgas*Ctrefk) ) &
                   * ( 1.0 - Ctrefk/tlfx(i) ) )
 
              ! Store leaf temperature
              tlfxx(i) = tlfx(i)
 
              ! "d_{3}" in Wang and Leuning, 1998, appendix E:
-             cx1(i) = conkct * (1.0+0.21/conkot)
-             cx2(i) = 2.0 * Cgam0 * ( 1.0 + Cgam1 * tdiff                  &
-                  + Cgam2 * tdiff * tdiff )
+             cx1(i) = conkct(i) * (1.0+0.21/conkot(i))
+             cx2(i) = 2.0 * Cgam0 * ( 1.0 + Cgam1 * tdiff(i)                  &
+                  + Cgam2 * tdiff(i) * tdiff(i) )
 
              ! All equations below in appendix E in Wang and Leuning 1998 are
              ! for calculating anx, csx and gswx for Rubisco limited,
              ! RuBP limited, sink limited
-             temp21 = rad%qcan(i,1,1) * jtomol * (1.0-veg%frac4(i))
-             temp22 = rad%qcan(i,2,1) * jtomol * (1.0-veg%frac4(i))
-             vx3(i,1)  = ej3x(temp21,veg%alpha(i),veg%convex(i),ejmxt3(i,1))
-             vx3(i,2)  = ej3x(temp22,veg%alpha(i),veg%convex(i),ejmxt3(i,2))
-             temp21 = rad%qcan(i,1,1) * jtomol * veg%frac4(i)
-             temp22 = rad%qcan(i,2,1) * jtomol * veg%frac4(i)
-             vx4(i,1)  = ej4x(temp21,veg%alpha(i),veg%convex(i),vcmxt4(i,1))
-             vx4(i,2)  = ej4x(temp22,veg%alpha(i),veg%convex(i),vcmxt4(i,2))
+             temp2(i,1) = rad%qcan(i,1,1) * jtomol * (1.0-veg%frac4(i))
+             temp2(i,2) = rad%qcan(i,2,1) * jtomol * (1.0-veg%frac4(i))
+             vx3(i,1)  = ej3x(temp2(i,1),veg%alpha(i),veg%convex(i),ejmxt3(i,1))
+             vx3(i,2)  = ej3x(temp2(i,2),veg%alpha(i),veg%convex(i),ejmxt3(i,2))
+             temp2(i,1) = rad%qcan(i,1,1) * jtomol * veg%frac4(i)
+             temp2(i,2) = rad%qcan(i,2,1) * jtomol * veg%frac4(i)
+             vx4(i,1)  = ej4x(temp2(i,1),veg%alpha(i),veg%convex(i),vcmxt4(i,1))
+             vx4(i,2)  = ej4x(temp2(i,2),veg%alpha(i),veg%convex(i),vcmxt4(i,2))
 
              rdx(i,1) = (veg%cfrd(i)*Vcmxt3(i,1) + veg%cfrd(i)*vcmxt4(i,1))
              rdx(i,2) = (veg%cfrd(i)*vcmxt3(i,2) + veg%cfrd(i)*vcmxt4(i,2))
@@ -336,7 +323,7 @@ IMPLICIT NONE
              !default side of this condition is to use trunk version
 
              IF (cable_user%CALL_climate) THEN
-           
+
                 ! Atkins et al. 2015, Table S4,
                 ! modified by saling factor to reduce leaf respiration to
                 ! expected proportion of GPP
@@ -354,32 +341,28 @@ IMPLICIT NONE
                      veg%iveg(i) .EQ. aust_mesic          .OR.                 &
                      veg%iveg(i) .EQ. aust_xeric       ) THEN 
 
-                   rdx(i,1) = 0.60 * ( 1.2818e-6 + 0.0116 * veg%vcmax(i) -     &
+                   rdx(i,:) = 0.60 * ( 1.2818e-6 + 0.0116 * veg%vcmax(i) -     &
                               0.0334 * climate%qtemp_max_last_year(i) * 1.0e-6 )
-                   rdx(i,2) = rdx(i,1)
 
                 ! needleleaf forest
                 ELSEIF ( veg%iveg(i) .EQ. evergreen_needleleaf .OR.            &
                          veg%iveg(i) .EQ. deciduous_needleleaf ) THEN 
                    
-                   rdx(i,1) = 1.0 * ( 1.2877e-6 + 0.0116 * veg%vcmax(i) -      &
+                   rdx(i,:) = 1.0 * ( 1.2877e-6 + 0.0116 * veg%vcmax(i) -      &
                               0.0334 * climate%qtemp_max_last_year(i) * 1.0e-6 )
-                   rdx(i,2) = rdx(i,1)
 
                 ! C3 grass, tundra , C3 crop
                 ELSEIF ( veg%iveg(i) .EQ. c3_grassland .OR.                    &
                          veg%iveg(i) .EQ. tundra       .OR.                    &
                          veg%iveg(i) .EQ. c3_cropland ) THEN 
 
-                   rdx(i,1) = 0.60 * ( 1.6737e-6 + 0.0116 * veg%vcmax(i) -     &
+                   rdx(i,:) = 0.60 * ( 1.6737e-6 + 0.0116 * veg%vcmax(i) -     &
                               0.0334 * climate%qtemp_max_last_year(i) * 1e-6 )
-                   rdx(i,2) = rdx(i,1)
 
                 ! shrub & other (C4 grass and C4 crop) (wetlands, nveg) TBC
                 ELSE  
-                   rdx(i,1) = 0.60 * ( 1.5758e-6 + 0.0116 * veg%vcmax(i) -     &
+                   rdx(i,:) = 0.60 * ( 1.5758e-6 + 0.0116 * veg%vcmax(i) -     &
                               0.0334 * climate%qtemp_max_last_year(i) * 1.0e-6 )
-                   rdx(i,2) = rdx(i,1)
                 ENDIF
 
                 ! modify for leaf area and instanteous temperature response (Rd25 -> Rd)
@@ -405,27 +388,27 @@ IMPLICIT NONE
                 IF (jtomol*1.0e6*rad%qcan(i,1,2).GT.10.0) &
                      rdx(i,2) = rdx(i,2) * &
                      (0.5 - 0.05*LOG(jtomol*1.0e6*rad%qcan(i,1,2)))
-                
+
              ELSE !cable_user%call_climate
-           
+
+
                 rdx(i,1) = (veg%cfrd(i)*vcmxt3(i,1) + veg%cfrd(i)*vcmxt4(i,1))
                 rdx(i,2) = (veg%cfrd(i)*vcmxt3(i,2) + veg%cfrd(i)*vcmxt4(i,2))
-                
+
              ENDIF !cable_user%call_climate
 
              ! Ticket #56 added switch for Belinda Medlyn's model
              IF (cable_user%GS_SWITCH == 'leuning') THEN
-           
                 gs_coeff(i,1) = ( fwsoil(i) / ( csx(i,1) - co2cp3 ) )              &
                      * ( veg%a1gs(i) / ( 1.0 + dsx(i)/veg%d0gs(i)))
 
                 gs_coeff(i,2) = ( fwsoil(i) / ( csx(i,2) - co2cp3 ) )              &
                      * ( veg%a1gs(i) / ( 1.0 + dsx(i)/veg%d0gs(i)))
-                
-             ! Medlyn BE et al (2011) Global Change Biology 17: 2134-2144.
+
+                ! Medlyn BE et al (2011) Global Change Biology 17: 2134-2144.
              ELSEIF(cable_user%GS_SWITCH == 'medlyn') THEN
-           
-                !gswmin(i,:) = veg%g0(i) ! MJT defined above
+
+                gswmin = veg%g0(i)
 
                 IF (dsx(i) < 50.0) THEN
                    vpd  = 0.05 ! kPa
@@ -451,57 +434,69 @@ IMPLICIT NONE
              ENDIF ! IF (cable_user%GS_SWITCH == 'leuning') THEN
 
           ENDIF !IF (canopy%vlaiw(i) > CLAI_THRESH .AND. abs_deltlf(i) > 0.1)
+
        ENDDO !i=1,mp
-             
+
 #ifdef CCAM
+       tmp1 = SPREAD( cx1(:), 2, mf )
+       tmp2 = SPREAD( cx2(:), 2, mf )
        tmp3 = rad%fvlai(:,:)
+       tmp4 = SPREAD( abs_deltlf, 2, mf )
        CALL photosynthesis( csx(:,:),                           &
-            cx1(:), cx2(:),                                     &
+            tmp1, tmp2,                                         &
             gswmin(:,:), rdx(:,:), vcmxt3(:,:),                 &
             vcmxt4(:,:), vx3(:,:), vx4(:,:),                    &
                                 ! Ticket #56, xleuning replaced with gs_coeff here
-            gs_coeff(:,:), tmp3, abs_deltlf(:),                 &
+            gs_coeff(:,:), tmp3, tmp4,                          &
             anx(:,:), fwsoil(:) )
 #else
        CALL photosynthesis( csx(:,:),                           &
-            cx1(:),                                             &
-            cx2(:),                                             &
+            SPREAD( cx1(:), 2, mf ),                            &
+            SPREAD( cx2(:), 2, mf ),                            &
             gswmin(:,:), rdx(:,:), vcmxt3(:,:),                 &
             vcmxt4(:,:), vx3(:,:), vx4(:,:),                    &
                                 ! Ticket #56, xleuning replaced with gs_coeff here
             gs_coeff(:,:), rad%fvlai(:,:),                      &
-            abs_deltlf,                                         &
+            SPREAD( abs_deltlf, 2, mf ),                        &
             anx(:,:), fwsoil(:) )
 #endif
 
        DO i=1,mp
-          IF ( canopy%vlaiw(i)>CLAI_THRESH .AND. abs_deltlf(i) > 0.1 ) THEN
+
+
+          IF (canopy%vlaiw(i) > CLAI_THRESH .AND. abs_deltlf(i) > 0.1 ) THEN
 
              DO kk=1,mf
 
-                csx(i,kk) = met%ca(i) - CRGBWC*anx(i,kk) / (                &
-                     gbhu(i,kk) + gbhf(i,kk) )
-                csx(i,kk) = MAX( 1.0e-4_r_2, csx(i,kk) )
+                IF(rad%fvlai(i,kk)>CLAI_THRESH) THEN
+
+                   csx(i,kk) = met%ca(i) - CRGBWC*anx(i,kk) / (                &
+                        gbhu(i,kk) + gbhf(i,kk) )
+                   csx(i,kk) = MAX( 1.0e-4_r_2, csx(i,kk) )
 
 
-                ! Ticket #56, xleuning replaced with gs_coeff here
-                canopy%gswx(i,kk) = MAX( 1.e-3, gswmin(i,kk)*fwsoil(i) +     &
-                     MAX( 0.0, CRGSWC * gs_coeff(i,kk) *     &
-                     anx(i,kk) ) )
+                   ! Ticket #56, xleuning replaced with gs_coeff here
+                   canopy%gswx(i,kk) = MAX( 1.e-3, gswmin(i,kk)*fwsoil(i) +     &
+                        MAX( 0.0, CRGSWC * gs_coeff(i,kk) *     &
+                        anx(i,kk) ) )
 
 
-                !Recalculate conductance for water:
-                gw(i,kk) = 1.0 / ( 1.0 / canopy%gswx(i,kk) +                 &
-                     1.0 / ( 1.075 * ( gbhu(i,kk) + gbhf(i,kk) ) ) )
+                   !Recalculate conductance for water:
+                   gw(i,kk) = 1.0 / ( 1.0 / canopy%gswx(i,kk) +                 &
+                        1.0 / ( 1.075 * ( gbhu(i,kk) + gbhf(i,kk) ) ) )
 
-                gw(i,kk) = MAX( gw(i,kk), 0.00001 )
 
-                ! Modified psychrometric constant
-                ! (Monteith and Unsworth, 1990)
-                psycst(i,kk) = air%psyc(i) * REAL( ghr(i,kk) / gw(i,kk) )
 
-             ENDDO  
-       
+                   gw(i,kk) = MAX( gw(i,kk), 0.00001 )
+
+                   ! Modified psychrometric constant
+                   ! (Monteith and Unsworth, 1990)
+                   psycst(i,kk) = air%psyc(i) * REAL( ghr(i,kk) / gw(i,kk) )
+
+                ENDIF
+
+             ENDDO
+
              ecx(i) = ( air%dsatdk(i) * ( rad%rniso(i,1) - Ccapp * Crmair     &
                   * ( met%tvair(i) - met%tk(i) ) * rad%gradis(i,1) )        &
                   + Ccapp * Crmair * met%dva(i) * ghr(i,1) )              &
@@ -512,7 +507,6 @@ IMPLICIT NONE
                   ( air%dsatdk(i) + psycst(i,2) )
 
              IF (cable_user%fwsoil_switch=='Haverd2013') THEN
-           
                 ! avoid root-water extraction when fwsoil is zero
                 IF (fwsoil(i).LT.1e-6) THEN
                    anx(i,:) =  - rdx(i,:)
@@ -521,23 +515,6 @@ IMPLICIT NONE
 
                 canopy%fevc(i) = ecx(i)*(1.0-canopy%fwet(i))
 
-#ifdef CCAM
-                tmp11 = ssnow%wbliq(i,:)
-                tmp12 = ssnow%rex(i,:)
-                tmp13 = REAL(veg%froot(i,:),r_2)
-                tmp14 = soil%ssat_vec(i,:)
-                tmp15 = soil%swilt_vec(i,:)
-                CALL getrex_1d(tmp11,&
-                     tmp12, &
-                     canopy%fwsoil(i), &
-                     tmp13,&
-                     tmp14, &
-                     tmp15, &
-                     MAX(REAL(canopy%fevc(i)/air%rlam(i)/density_liq,r_2),0.0_r_2), &
-                     REAL(veg%gamma(i),r_2), &
-                     REAL(soil%zse,r_2), REAL(dels,r_2), REAL(veg%zr(i),r_2))
-                ssnow%rex(i,:) = tmp12
-#else
                 CALL getrex_1d(ssnow%wbliq(i,:),&
                      ssnow%rex(i,:), &
                      canopy%fwsoil(i), &
@@ -547,21 +524,20 @@ IMPLICIT NONE
                      MAX(REAL(canopy%fevc(i)/air%rlam(i)/density_liq,r_2),0.0_r_2), &
                      REAL(veg%gamma(i),r_2), &
                      REAL(soil%zse,r_2), REAL(dels,r_2), REAL(veg%zr(i),r_2))
-#endif
 
                 fwsoil(i) = canopy%fwsoil(i)
                 ssnow%evapfbl(i,:) = ssnow%rex(i,:)*dels*density_liq ! mm water &
                 !(root water extraction) per time step
-                    
+
              ELSE
-                 
+
                 IF (ecx(i) > 0.0 .AND. canopy%fwet(i) < 1.0) THEN
-                   evapfb = ( 1.0 - canopy%fwet(i)) * REAL( ecx(i) ) *dels      &
+                   evapfb(i) = ( 1.0 - canopy%fwet(i)) * REAL( ecx(i) ) *dels      &
                         / air%rlam(i)
 
                    DO kk = 1,ms
 
-                      ssnow%evapfbl(i,kk) = MIN( evapfb * veg%froot(i,kk),      &
+                      ssnow%evapfbl(i,kk) = MIN( evapfb(i) * veg%froot(i,kk),      &
                            MAX( 0.0, REAL( ssnow%wb(i,kk) ) -     &
                            1.1 * soil%swilt(i) ) *                &
                            soil%zse(kk) * density_liq )
@@ -575,9 +551,8 @@ IMPLICIT NONE
                    ENDIF
 
                 ENDIF
-                
+
              ENDIF
-       
              ! Update canopy sensible heat flux:
              hcx(i) = (sum_rad_rniso(i)-ecx(i)                               &
                   - Ccapp*Crmair*(met%tvair(i)-met%tk(i))                       &
@@ -602,10 +577,14 @@ IMPLICIT NONE
 
           ENDIF !lai/abs_deltlf
 
-          ! Where leaf temp change b/w iterations is significant, and
-          ! difference is smaller than the previous iteration, store results:
-          
+       ENDDO !i=1,mp
+       ! Where leaf temp change b/w iterations is significant, and
+       ! difference is smaller than the previous iteration, store results:
+
+       DO i=1,mp
+
           IF ( abs_deltlf(i) < ABS( deltlfy(i) ) ) THEN
+
              deltlfy(i) = deltlf(i)
              tlfy(i) = tlfx(i)
              rny(i) = rnx(i)
@@ -615,9 +594,11 @@ IMPLICIT NONE
              rdy(i,2) = rdx(i,2)
              an_y(i,1) = anx(i,1)
              an_y(i,2) = anx(i,2)
+
              ! save last values calculated for ssnow%evapfbl
              oldevapfbl(i,:) = ssnow%evapfbl(i,:)
-          END IF
+
+          ENDIF
 
           IF( abs_deltlf(i) > 0.1 )                                             &
 
@@ -626,22 +607,23 @@ IMPLICIT NONE
                tlfx(i) = ( 0.5 * ( MAX( 0, k-5 ) / ( k - 4.9999 ) ) ) *tlfxx(i) + &
                ( 1.0 - ( 0.5 * ( MAX( 0, k-5 ) / ( k - 4.9999 ) ) ) )   &
                * tlfx(i)
-          
+
           IF(k==1) THEN
+
              ! take the first iterated estimates as the defaults
              tlfy(i) = tlfx(i)
              rny(i) = rnx(i)
              hcy(i) = hcx(i)
              ecy(i) = ecx(i)
-             rdy(i,1) = rdx(i,1)
-             rdy(i,2) = rdx(i,2)
-             an_y(i,1) = anx(i,1)
-             an_y(i,2) = anx(i,2)
+             rdy(i,:) = rdx(i,:)
+             an_y(i,:) = anx(i,:)
              ! save last values calculated for ssnow%evapfbl
              oldevapfbl(i,:) = ssnow%evapfbl(i,:)
+
           END IF
-          
+
        END DO !over mp
+
 
     END DO  ! DO WHILE (ANY(abs_deltlf > 0.1) .AND.  k < CMAXITER)
 
@@ -800,7 +782,7 @@ IMPLICIT NONE
   END SUBROUTINE getrex_1d
 
 
-  ELEMENTAL FUNCTION ej3x(parx,alpha,convex,x) RESULT(z)
+  FUNCTION ej3x(parx,alpha,convex,x) RESULT(z)
 
     REAL, INTENT(IN)     :: parx
     REAL, INTENT(IN)     :: alpha
@@ -814,7 +796,7 @@ IMPLICIT NONE
   END FUNCTION ej3x
 
 
-  ELEMENTAL FUNCTION ej4x(parx,alpha,convex,x) RESULT(z)
+  FUNCTION ej4x(parx,alpha,convex,x) RESULT(z)
 
     REAL, INTENT(IN)     :: parx
     REAL, INTENT(IN)     :: alpha
@@ -829,7 +811,7 @@ IMPLICIT NONE
   END FUNCTION ej4x
 
   ! Explicit array dimensions as temporary work around for NEC inlining problem
-  ELEMENTAL FUNCTION xvcmxt4(x) RESULT(z)
+  FUNCTION xvcmxt4(x) RESULT(z)
 
     REAL, PARAMETER      :: q10c4 = 2.0
     REAL, INTENT(IN) :: x
@@ -842,7 +824,7 @@ IMPLICIT NONE
 
   ! ------------------------------------------------------------------------------
 
-  ELEMENTAL FUNCTION xvcmxt3(x) RESULT(z)
+  FUNCTION xvcmxt3(x) RESULT(z)
 
 USE cable_phys_constants_mod, ONLY : CRGAS   => RGAS
 USE cable_photo_constants_mod, ONLY : CTREFK => TREFK
@@ -864,23 +846,22 @@ USE cable_photo_constants_mod, ONLY : CTREFK => TREFK
   END FUNCTION xvcmxt3
 
   ! ------------------------------------------------------------------------------
-  ELEMENTAL FUNCTION xrdt(x) RESULT(z)
+  REAL FUNCTION xrdt(x)
 
     !  Atkins et al. (Eq 1, New Phytologist (2015) 206: 614–636)
     !variable Q10 temperature of dark respiration
     ! Originally from Tjoelker et al. 2001
 
     REAL, INTENT(IN) :: x
-    REAL :: z
 
 
-    z = (3.09 - 0.043*((x-273.15)+25.)/2.0)**((x-273.15 -25.0)/10.0)
+    xrdt = (3.09 - 0.043*((x-273.15)+25.)/2.0)**((x-273.15 -25.0)/10.0)
 
   END FUNCTION xrdt
 
   ! ------------------------------------------------------------------------------
 
-  ELEMENTAL FUNCTION xejmxt3(x) RESULT(z)
+  FUNCTION xejmxt3(x) RESULT(z)
 USE cable_phys_constants_mod, ONLY : CRGAS   => RGAS
 USE cable_photo_constants_mod, ONLY : CTREFK => TREFK
 

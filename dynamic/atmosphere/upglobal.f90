@@ -58,7 +58,6 @@ real denb, vecdot, vdot1, vdot2
 real vec1x, vec1y, vec1z
 real vec2x, vec2y, vec2z
 real vec3x, vec3y, vec3z
-real uvw1, uvw2, uvw3
 real, dimension(kl) :: factr
 real(kind=8), dimension(ifull,kl) :: x3d, y3d, z3d
 #ifdef debug
@@ -242,7 +241,6 @@ do k = 1,kl
   tx(1:ifull,k)   = tx(1:ifull,k)   - dd(1:ifull,k)*factr(k)
 end do
 
-   
 !------------------------------------------------------------------
 if ( nmaxpr==1 .and. nproc==1 ) then
   write(6,*) 'pslx_3p & dd after advection'
@@ -324,9 +322,6 @@ do k = 1,kl
     denb = vec1x**2 + vec1y**2 + vec1z**2
     ! N.B. rotation formula is singular for small denb,
     ! but the rotation is unnecessary in this case
-    uvw1 = uvw(iq,k,1)
-    uvw2 = uvw(iq,k,2)
-    uvw3 = uvw(iq,k,3)
     if ( denb>1.e-4 ) then
       vecdot = real(x3d(iq,k)*x(iq) + y3d(iq,k)*y(iq) + z3d(iq,k)*z(iq))
       vec2x = real(x3d(iq,k)*vecdot - x(iq))
@@ -335,16 +330,16 @@ do k = 1,kl
       vec3x = real(x3d(iq,k) - vecdot*x(iq))
       vec3y = real(y3d(iq,k) - vecdot*y(iq))
       vec3z = real(z3d(iq,k) - vecdot*z(iq))
-      vdot1 = (vec1x*uvw1 + vec1y*uvw2 + vec1z*uvw3)/denb
-      vdot2 = (vec2x*uvw1 + vec2y*uvw2 + vec2z*uvw3)/denb
-      uvw1 = vdot1*vec1x + vdot2*vec3x
-      uvw2 = vdot1*vec1y + vdot2*vec3y
-      uvw3 = vdot1*vec1z + vdot2*vec3z
+      vdot1 = (vec1x*uvw(iq,k,1) + vec1y*uvw(iq,k,2) + vec1z*uvw(iq,k,3))/denb
+      vdot2 = (vec2x*uvw(iq,k,1) + vec2y*uvw(iq,k,2) + vec2z*uvw(iq,k,3))/denb
+      uvw(iq,k,1) = vdot1*vec1x + vdot2*vec3x
+      uvw(iq,k,2) = vdot1*vec1y + vdot2*vec3y
+      uvw(iq,k,3) = vdot1*vec1z + vdot2*vec3z
     end if ! (denb>1.e-4)
     ! convert back to conformal-cubic velocity components (unstaggered)
     ! globpea: this can be sped up later
-    ux(iq,k) = ax(iq)*uvw1 + ay(iq)*uvw2 + az(iq)*uvw3
-    vx(iq,k) = bx(iq)*uvw1 + by(iq)*uvw2 + bz(iq)*uvw3
+    ux(iq,k) = ax(iq)*uvw(iq,k,1) + ay(iq)*uvw(iq,k,2) + az(iq)*uvw(iq,k,3)
+    vx(iq,k) = bx(iq)*uvw(iq,k,1) + by(iq)*uvw(iq,k,2) + bz(iq)*uvw(iq,k,3)
   end do   ! iq
 end do     ! k
 !$acc end parallel loop
@@ -366,17 +361,17 @@ if ( mspec==1 .and. mup/=0 ) then   ! advect qg after preliminary step
     call ints(sa=qg,sb=qlg,sc=qfg,sd=stratcloud,intsch=intsch,nface=nface,xg=xg, &
               yg=yg,nfield=4)
   end if
-  
+
   ! Tracers -------------------------------------------------------------------
   if ( ntrac>0 ) then
     call ints(tr(:,:,1:ntrac),intsch,nface,xg,yg,5)
   endif  ! (ntrac>0)
-  
+
   ! Turbulent mixing variables ------------------------------------------------
   if ( nvmix==6 .or. nvmix==9 ) then
     call ints(sa=tke,sb=eps,intsch=intsch,nface=nface,xg=xg,yg=yg,nfield=4)
   endif                 ! nvmix==6 .or. nvmix==9
-  
+
   ! Aerosols ------------------------------------------------------------------
   if ( abs(iaero)>=2 .and. nhstest>=0 ) then
     call ints(xtg(:,:,1:naero),intsch,nface,xg,yg,5)
@@ -402,6 +397,7 @@ if ( (diag.or.nmaxpr==1) .and. mydiag ) then
 endif
 
 call vadvtvd(tx,ux,vx,nvadh_inv_pass,nits)
+
 
 if ( (diag.or.nmaxpr==1) .and. mydiag ) then
   write(6,*) 'in upglobal after vadv2'

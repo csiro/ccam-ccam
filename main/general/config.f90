@@ -99,8 +99,10 @@ integer ateb_useonewall              ! depreciated namelist options
 integer cable_climate                ! depreciated namelist options
 integer surf_windfarm, adv_precip    ! depreciated namelist options
 integer lin_aerosolmode              ! depreciated namelist options
-integer ateb_soilunder, mlo_limitsal ! depreciated namelist options
-integer mprecond                     ! deorecuated namelist options
+integer ateb_soilunder               ! depreciated namelist options
+integer mprecond                     ! depreciated namelist options
+integer cable_runoff, cable_soilevap
+integer estab_bug_fix !, mlo_limitsal
 real, dimension(:,:), allocatable, save :: dums
 real, dimension(:), allocatable, save :: gosig_in
 real, dimension(8) :: temparray
@@ -112,7 +114,7 @@ real ateb_ac_smooth, ateb_ac_copmax  ! depreciated namelist options
 real ateb_alpha, cable_version       ! depreciated namelist options 
 real zimax, mlomaxuv,plume_alpha     ! depreciated namelist options
 real tke_timeave_length, ocnlap      ! depreciated namelist options
-real mlo_timeave_length, tradmax     ! depreciated namelist options
+real tradmax, mlo_timeave_length     ! depreciated namelist options
 logical procformat, unlimitedhist    ! depreciated namelist options
 character(len=MAX_ARGLEN) optarg
 character(len=1024) nmlfile, comm, comment
@@ -420,6 +422,7 @@ if ( nmlo/=0 .and. abs(nmlo)<=9 ) then ! set ocean levels if required
 else
   ol = 0
 end if
+wlev     = ol                   ! set nmlo and nmlodynamics ocean levels
 mindep   = max( 0., mindep )    ! limit ocean minimum depth below sea-level
 minwater = max( 0., minwater )  ! limit ocean minimum water level
 ! Update radiation sea-ice albedo to match MLO albedo values
@@ -986,7 +989,7 @@ allocate( dums(ifull,kl) )
 call atmosphere_arrays_init(ifull,iextra,kl,nextout,nvmix,epsp)
 call carbpools_init(ifull,nsib,ccycle)
 call convection_arrays_init(ifull,kl)
-call establ_init
+!call establ_init
 call extraout_init(ifull,nextout)
 call gdrag_init(ifull)
 call histave_init(ifull,kl,ms,ccycle,output_windmax)
@@ -1484,7 +1487,7 @@ use stime_m                                ! File date data
 implicit none
 
 integer i
-integer, dimension(123) :: dumi
+integer, dimension(122) :: dumi
 real, dimension(34) :: dumr
     
 dumr(:) = 0.
@@ -1646,7 +1649,6 @@ if ( myid==0 ) then
   dumi(120) = maxcolour
   dumi(121) = process_rate_mode
   dumi(122) = chunk_time
-  dumi(123) = estab_bug_fix
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -1806,7 +1808,6 @@ localhist         = dumi(119)==1
 maxcolour         = dumi(120)
 process_rate_mode = dumi(121)
 chunk_time        = dumi(122)
-estab_bug_fix     = dumi(123)
 if ( nstn>0 ) then
   if ( nstn>47 ) then
     write(6,*) "ERROR: nstn must be less than or equal to 47"
@@ -2284,7 +2285,7 @@ use sflux_m                                ! Surface flux routines
 
 implicit none
 
-integer, dimension(31) :: dumi
+integer, dimension(29) :: dumi
 real, dimension(26) :: dumr
     
 dumr = 0.
@@ -2345,8 +2346,8 @@ if ( myid==0 ) then
   dumi(27) = cable_gw_model
   dumi(28) = cable_enablefao
   dumi(29) = ateb_ncyits
-  dumi(30) = cable_runoff
-  dumi(31) = cable_soilevap
+  !dumi(30) = cable_runoff
+  !dumi(31) = cable_soilevap
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -2405,8 +2406,8 @@ cable_potev        = dumi(26)
 cable_gw_model     = dumi(27)
 cable_enablefao    = dumi(28)
 ateb_ncyits        = dumi(29)
-cable_runoff       = dumi(30)
-cable_soilevap     = dumi(31)
+!cable_runoff       = dumi(30)
+!cable_soilevap     = dumi(31)
 
 return
 end subroutine broadcast_landnml

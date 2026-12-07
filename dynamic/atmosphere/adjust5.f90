@@ -44,7 +44,6 @@ implicit none
 integer k, l, iq
 integer its
 integer, save :: precon_in = -99999
-integer, dimension(2) :: pos
 real, dimension(:), allocatable, save :: zz, zzn, zze, zzw, zzs
 real, dimension(:), allocatable, save :: pfact, alff, alf, alfe
 real, dimension(:), allocatable, save :: alfn, alfu, alfv
@@ -207,32 +206,30 @@ do k = 1,kl
 end do
 
 ! transform p & d to eigenvector space
-!$acc data create (einv)
-!$acc update device(einv)
-!$acc parallel loop collapse(2) copyin(p) copyout(pe) present(einv) &
-!$acc   private(l) async(0)
+#ifdef _OPENACC
+!$acc parallel loop collapse(2) copyin(p,d,einv) copyout(pe,rhsl) private(l)
 do k = 1,kl
-  do iq = 1,ifull  
+  do iq = 1,ifull
     pe(iq,k) = 0.
-    do l = 1,kl
-      pe(iq,k) = pe(iq,k) + p(iq,l)*einv(k,l)     ! xp in eig space
-    end do ! l loop  
-  end do
-end do  
-!$acc end parallel loop
-!$acc parallel loop collapse(2) copyin(d) copyout(rhsl) present(einv) &
-!$acc   private(l) async(1)
-do k = 1,kl
-  do iq = 1,ifull  
     rhsl(iq,k) = 0.
+    !$acc loop seq
     do l = 1,kl
-      rhsl(iq,k) = rhsl(iq,k) + d(iq,l)*einv(k,l) ! xd in eig space
-    end do ! l loop  
-  end do
-end do  
+      pe(iq,k) = pe(iq,k) + einv(k,l)*p(iq,l)     ! xp in eig space
+      rhsl(iq,k) = rhsl(iq,k) + einv(k,l)*d(iq,l) ! xd in eig space
+    end do  ! l loop
+  end do    ! iq loop
+end do      ! k loop
 !$acc end parallel loop
-!$acc wait
-!$acc end data
+#else
+do k = 1,kl
+  pe(1:ifull,k) = einv(k,1)*p(1:ifull,1)
+  rhsl(1:ifull,k) = einv(k,1)*d(1:ifull,1)
+  do l = 2,kl
+    pe(1:ifull,k) = pe(1:ifull,k) + einv(k,l)*p(1:ifull,l)     ! xp in eig space
+    rhsl(1:ifull,k) = rhsl(1:ifull,k) + einv(k,l)*d(1:ifull,l) ! xd in eig space
+  end do  ! l loop
+end do
+#endif
 
 ! N.B.   pfact(iq)=4.*( ds/(dt*em(iq)) )**2    
 do k = 1,kl
@@ -275,16 +272,27 @@ if ( diag .or. nmaxpr==1 ) then   !  only for last k of loop (i.e. 1)
   call printa('pe  ',pe,ktau,1,ia,ib,ja,jb,0.,0.)
 end if
 
-!$acc parallel loop collapse(2) copyin(emat,pe) copyout(p) private(l)
+#ifdef _OPENACC
+!$acc parallel loop collapse(2) copyin(pe,emat) copyout(p) private(l)
 do k = 1,kl
-  do iq = 1,ifull  
+  do iq = 1,ifull
     p(iq,k) = 0.
+    !$acc loop seq
     do l = 1,kl              ! this is the remaining expensive loop
-      p(iq,k) = p(iq,k) + pe(iq,l)*emat(k,l)
-    end do                 !  l loop
-  end do  
-end do
+      p(iq,k) = p(iq,k) + emat(k,l)*pe(iq,l)
+    end do !  l loop
+  end do   ! iq loop
+end do     ! k loop
 !$acc end parallel loop
+#else
+do k = 1,kl
+  ! first p from pe
+  p(1:ifull,k) = emat(k,1)*pe(1:ifull,1)
+  do l = 2,kl              ! this is the remaining expensive loop
+    p(1:ifull,k) = p(1:ifull,k) + emat(k,l)*pe(1:ifull,l)
+  end do                 !  l loop
+end do
+#endif
 
 call bounds(p,corner=.true.)
 
@@ -333,7 +341,7 @@ if ( nh/=0 .and. ktau<=-knh .and. .not.lrestart ) then  ! e.g. knh=-10, divdamp=
   if ( nmaxpr==1 .and. mydiag ) then
     write(6,*) 'div damping'
     write(6,*) 'cc,cc-,dd,dd-', cc(idjd,nlv)/emu(idjd),cc(iwu(idjd),nlv)/emu(iwu(idjd)), &
-                                dd(idjd,nlv)/emv(idjd),dd(isv(idjd),nlv)/emv(isv(idjd))      
+                                            dd(idjd,nlv)/emv(idjd),dd(isv(idjd),nlv)/emv(isv(idjd))      
     write(6,*) 'd',d(idjd,:)
   end if
   call bounds(d)
@@ -503,7 +511,6 @@ end if    !  (mfix==-1)
 if ( mfix/=3 ) then
   ps(1:ifull) = 1.e5*exp(psl(1:ifull))     
 end if
-
 if ( mfix==1 .or. mfix==2 ) then   ! perform conservation fix on ps
   ! fix is on ps (not psl) from 24/1/06      
   ! delpos is the sum of all positive changes over globe
@@ -743,12 +750,16 @@ ratio = 0. ! for cray compiler
 
 select case(mfix)
   case(3) ! newer scheme - preferred
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)  
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = s(1:ifull,k,i) - ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) 
         s(1:ifull,k,i) = pssav(1:ifull)*s(1:ifull,k,i)*(1.+0.5*s(1:ifull,k,i))
       end do   ! k loop
     end do
+    !$omp end do
+    !$omp end parallel
     call ccglobal_posneg(s,delpos,delneg,dsig)
     if ( llim ) then
       ratio(1:ntr) = -delneg(1:ntr)/max(delpos(1:ntr), 1.e-30)
@@ -756,6 +767,8 @@ select case(mfix)
       ratio(1:ntr) = -delneg(1:ntr)/delpos(1:ntr)
     end if
     alph_g(1:ntr) = min(ratio(1:ntr), sqrt(ratio(1:ntr)))
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = alph_g(i)*max(0., s(1:ifull,k,i))+min(0., s(1:ifull,k,i))/max(1., alph_g(i))
@@ -763,13 +776,19 @@ select case(mfix)
         s(1:ifull,k,i) = ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) + s(1:ifull,k,i)*(1.-0.5*s(1:ifull,k,i))
       end do    ! k  loop
     end do
+    !$omp end do
+    !$omp end parallel
 
   case(2)
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)  
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = s(1:ifull,k,i) - ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) 
       end do   ! k loop
     end do
+    !$omp end do
+    !$omp end parallel
     call ccglobal_posneg(s,delpos,delneg,dsig)
     if ( llim ) then
       ratio(1:ntr) = -delneg(1:ntr)/max(delpos(1:ntr), 1.e-30)
@@ -778,19 +797,27 @@ select case(mfix)
       ratio(1:ntr) = -delneg(1:ntr)/delpos(1:ntr)
       alph_g(1:ntr) = sqrt(ratio(1:ntr))
     end if
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) &
             + alph_g(i)*max(0., s(1:ifull,k,i))+min(0., s(1:ifull,k,i))/max(1., alph_g(i))
       end do    ! k  loop
     end do
+    !$omp end do
+    !$omp end parallel
 
   case(1) ! original scheme
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)  
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = s(1:ifull,k,i) - ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) 
       end do   ! k loop
     end do
+    !$omp end do
+    !$omp end parallel
     call ccglobal_posneg(s,delpos,delneg,dsig)
     if ( llim ) then
       ratio(1:ntr) = -delneg(1:ntr)/max(delpos(1:ntr), 1.e-30)
@@ -798,12 +825,16 @@ select case(mfix)
       ratio(1:ntr) = -delneg(1:ntr)/delpos(1:ntr)
     end if
     alph_g(1:ntr) = min(ratio(1:ntr), sqrt(ratio(1:ntr)))
+    !$omp parallel if(ntr>1)
+    !$omp do collapse(2) schedule(static) private(i,k)        
     do i = 1,ntr
       do k = 1,kl
         s(1:ifull,k,i) = ssav_in(1:ifull,k,i)*pssav(1:ifull)/ps(1:ifull) &
             + alph_g(i)*max(0., s(1:ifull,k,i))+min(0., s(1:ifull,k,i))/max(1., alph_g(i))
       end do    ! k  loop
     end do
+    !$omp end do
+    !$omp end parallel
    
   case default    
     write(6,*) "ERROR: Unknow mfix option ",mfix

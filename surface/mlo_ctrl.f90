@@ -47,6 +47,9 @@
 
 module mlo_ctrl
 
+#ifdef CCAM
+use newmpar_m, only : imax, ntiles
+#endif
 use mlo
 
 implicit none
@@ -55,12 +58,14 @@ private
 public mloinit,mloend,mloeval,mloimport,mloexport,mloload,mlosave,mloregrid,mlodiag,mloalb2,mloalb4, &
        mloscrnout,mloextra,mloimpice,mloexpice,mloexpdep,mloexpdensity,mloexpmelt,mloexpgamm,        &
        mloimport3d,mloexport3d,mlovlevels,mlocheck,mlodiagice,mlo_updatediag,mlo_updatekm,           &
-       mlosurf,mlonewice,mloexpturb,mloimpturb
+       mlosurf,mlonewice, mlo_uvshear
 public micdwn
 public minsfc,minsal,maxsal,icemax
-public zomode,wrtemp,wrtrho,mxd,mindep,minwater,zoseaice,factchseaice,otaumode,mlosigma
-public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta
+public wlev,zomode,wrtemp,wrtrho,mxd,mindep,minwater,zoseaice,factchseaice,otaumode,mlosigma
+public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta,mlo_limitsal
 public kemaxdt,mlo_step,mlo_uvcoupl,fluxwgt,delwater
+public mloimpturb, mloexpturb
+
 
 #ifdef CCAM
 public water_g,ice_g
@@ -75,9 +80,14 @@ public turbdata
 public omink,omineps
 public k_mode,eps_mode,limitL,fixedce3
 public nops,nopb,fixedstabfunc
-public calcdensity
 #endif
 
+! parameters
+integer, save :: ifull                                  ! Grid size
+#ifndef CCAM
+integer, save :: ntiles = 1                             ! Emulate OMP
+integer, save :: imax = 0                               ! Emulate OMP
+#endif
 ! model arrays
 logical, save :: mlo_active = .false.                   ! Flag if MLO has been initialised
 real, dimension(:,:), allocatable, save :: micdwn       ! This variable is for CCAM onthefly.f
@@ -110,12 +120,12 @@ interface mloexpturb
   module procedure mlo_expturb_ifull, mlo_expturb_imax
 end interface
 
-interface mloexpice
-  module procedure mlo_expice_ifull, mlo_expice_imax
-end interface
-
 interface mloimpice
    module procedure mlo_impice_ifull, mlo_impice_imax
+end interface
+
+interface mloexpice
+  module procedure mlo_expice_ifull, mlo_expice_imax
 end interface
 
 interface mloextra
@@ -131,13 +141,17 @@ interface mlosurf
   module procedure mlo_surf_ifull, mlo_surf_imax
 end interface
 
+interface mlo_updatekm
+  module procedure mlo_updatekm_imax
+end interface
+
 interface mlodiag
   module procedure mlodiag_old
   module procedure mlo_diag_ifull, mlo_diag_imax
 end interface
 
 interface mlo_updatediag
-  module procedure mlo_update_diag_ifull, mlo_update_diag_imax
+  module procedure mlo_update_diag_imax
 end interface
 
 interface mlodiagice
@@ -150,12 +164,12 @@ contains
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !  Initialise MLO
 
-subroutine mloinit(ifin,ntiles,wlev,depin,f,diag)
+subroutine mloinit(ifin,depin,f,diag)
 
 implicit none
 
-integer, intent(in) :: ifin, ntiles, wlev, diag
-integer iqw, ii, is, ie, tile, imax
+integer, intent(in) :: ifin, diag
+integer iqw, ii, is, ie, tile
 real, dimension(ifin), intent(in) :: depin, f
 real, dimension(ifin) :: deptmp
 real, dimension(wlev) :: dumdf
@@ -166,17 +180,20 @@ if (diag>=1) write(6,*) "Initialising MLO"
 
 mlo_active = .false.
 
+ifull = ifin
+
 if ( ntiles<1 ) then
   write(6,*) "ERROR: Invalid ntiles ",ntiles
   stop
 end if
 
-if ( mod(ifin,ntiles)/=0 ) then
-  write(6,*) "ERROR: Invalid ntiles ",ntiles," for ifull ",ifin
+#ifndef CCAM
+imax = ifull/ntiles
+if ( mod(ifull,ntiles)/=0 ) then
+  write(6,*) "ERROR: Invalid ntiles ",ntiles," for ifull ",ifull
   stop
 end if
-
-imax = ifin/ntiles
+#endif
 
 if ( minsfc>minwater ) then
   write(6,*) "ERROR: MLO parameters are invalid.  minsfc>minwater"
@@ -205,6 +222,7 @@ do tile = 1,ntiles
     allocate(water_g(tile)%eta(imax))
     allocate(water_g(tile)%ubot(imax),water_g(tile)%vbot(imax))
     allocate(water_g(tile)%utop(imax),water_g(tile)%vtop(imax))
+    allocate(water_g(tile)%dudz(imax,wlev),water_g(tile)%dvdz(imax,wlev))
     allocate(water_g(tile)%dwdx(imax,wlev),water_g(tile)%dwdy(imax,wlev))
     allocate(ice_g(tile)%temp(imax,0:2),ice_g(tile)%thick(imax),ice_g(tile)%snowd(imax))
     allocate(ice_g(tile)%fracice(imax),ice_g(tile)%tsurf(imax),ice_g(tile)%store(imax))
@@ -217,19 +235,20 @@ do tile = 1,ntiles
     allocate(dgwater_g(tile)%fg(imax),dgwater_g(tile)%eg(imax))
     allocate(dgwater_g(tile)%mixdepth(imax),dgwater_g(tile)%bf(imax))
     allocate(dgwater_g(tile)%taux(imax),dgwater_g(tile)%tauy(imax))
-    allocate(dgwater_g(tile)%rad(imax,wlev))
+    allocate(dgwater_g(tile)%rho(imax,wlev),dgwater_g(tile)%alpha(imax,wlev))
+    allocate(dgwater_g(tile)%beta(imax,wlev),dgwater_g(tile)%rad(imax,wlev))
     allocate(dgwater_g(tile)%wt0(imax),dgwater_g(tile)%wt0_rad(imax))
     allocate(dgwater_g(tile)%wt0_melt(imax),dgwater_g(tile)%wt0_eg(imax))
     allocate(dgwater_g(tile)%ws0(imax),dgwater_g(tile)%wu0(imax))
     allocate(dgwater_g(tile)%ws0_subsurf(imax))
     allocate(dgwater_g(tile)%wv0(imax),dgwater_g(tile)%wt0_fb(imax))
-    allocate(dgwater_g(tile)%cd_bot(imax),dgwater_g(tile)%mixind(imax))
+    allocate(dgwater_g(tile)%cd_bot(imax))
     allocate(dgice_g(tile)%visdiralb(imax),dgice_g(tile)%visdifalb(imax))
     allocate(dgice_g(tile)%nirdiralb(imax),dgice_g(tile)%nirdifalb(imax))
     allocate(dgice_g(tile)%cd(imax),dgice_g(tile)%cdh(imax),dgice_g(tile)%cdq(imax))
     allocate(dgice_g(tile)%umod(imax))
     allocate(dgice_g(tile)%fg(imax),dgice_g(tile)%eg(imax))
-    allocate(dgice_g(tile)%wetfrac(imax))
+    allocate(dgice_g(tile)%wetfrac(imax),dgwater_g(tile)%mixind(imax))
     allocate(dgice_g(tile)%tauxica(imax),dgice_g(tile)%tauyica(imax))
     allocate(dgice_g(tile)%tauxicw(imax),dgice_g(tile)%tauyicw(imax))
     allocate(dgice_g(tile)%imass(imax))
@@ -251,6 +270,8 @@ do tile = 1,ntiles
     water_g(tile)%vbot=0.             ! m/s
     water_g(tile)%utop=0.             ! m/s
     water_g(tile)%vtop=0.             ! m/s
+    water_g(tile)%dudz=0.
+    water_g(tile)%dvdz=0.
     water_g(tile)%dwdx=0.
     water_g(tile)%dwdy=0.
   
@@ -282,6 +303,9 @@ do tile = 1,ntiles
     dgwater_g(tile)%mixind=wlev-1
     dgwater_g(tile)%taux=0.
     dgwater_g(tile)%tauy=0.
+    dgwater_g(tile)%rho=wrtrho
+    dgwater_g(tile)%alpha=0.
+    dgwater_g(tile)%beta=0.
     dgwater_g(tile)%wt0=0.
     dgwater_g(tile)%wt0_rad=0.
     dgwater_g(tile)%wt0_melt=0.
@@ -370,6 +394,10 @@ do tile = 1,ntiles
     
   end if  
 
+  call mlocheck("MLO-init",water_temp=water_g(tile)%temp,water_sal=water_g(tile)%sal, &
+                  water_u=water_g(tile)%u,water_v=water_g(tile)%v,                      &
+                  ice_tsurf=ice_g(tile)%tsurf,ice_temp=ice_g(tile)%temp)
+
 end do    
 
 return
@@ -378,14 +406,11 @@ end subroutine mloinit
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Deallocate MLO arrays
 
-subroutine mloend(ifull,imax)
+subroutine mloend
 
 implicit none
 
-integer, intent(in) :: ifull, imax
-integer tile, ntiles
-
-ntiles = ifull/imax
+integer tile
 
 if ( mlo_active ) then
 
@@ -398,6 +423,7 @@ if ( mlo_active ) then
       deallocate(water_g(tile)%eta)
       deallocate(water_g(tile)%ubot,water_g(tile)%vbot)
       deallocate(water_g(tile)%utop,water_g(tile)%vtop)
+      deallocate(water_g(tile)%dudz,water_g(tile)%dvdz)    
       deallocate(water_g(tile)%dwdx,water_g(tile)%dwdy)    
       deallocate(ice_g(tile)%temp,ice_g(tile)%thick,ice_g(tile)%snowd)
       deallocate(ice_g(tile)%fracice,ice_g(tile)%tsurf,ice_g(tile)%store)
@@ -411,7 +437,8 @@ if ( mlo_active ) then
       deallocate(dgwater_g(tile)%cdh,dgwater_g(tile)%fg,dgwater_g(tile)%eg)
       deallocate(dgwater_g(tile)%umod)
       deallocate(dgwater_g(tile)%taux,dgwater_g(tile)%tauy)
-      deallocate(dgwater_g(tile)%rad)
+      deallocate(dgwater_g(tile)%rho,dgwater_g(tile)%alpha)
+      deallocate(dgwater_g(tile)%beta,dgwater_g(tile)%rad)
       deallocate(dgwater_g(tile)%wt0,dgwater_g(tile)%wt0_rad)
       deallocate(dgwater_g(tile)%wt0_melt,dgwater_g(tile)%wt0_eg)
       deallocate(dgwater_g(tile)%ws0,dgwater_g(tile)%wu0)
@@ -458,20 +485,18 @@ end subroutine mloend
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Load MLO data
 
-subroutine mloload(datain,shin,icein,diag,ifull,imax,wlev)
+subroutine mloload(datain,shin,icein,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev, diag
-integer ii, tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer ii, tile, is, ie
 real, dimension(ifull,wlev,6), intent(in) :: datain
 real, dimension(ifull,10), intent(in) :: icein
 real, dimension(ifull), intent(in) :: shin
 
 if (diag>=1) write(6,*) "Load MLO data"
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -531,12 +556,12 @@ end subroutine mloload
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Save MLO data
 
-subroutine mlosave(dataout,depout,shout,iceout,diag,ifull,imax,wlev)
+subroutine mlosave(dataout,depout,shout,iceout,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev, diag
-integer ii, tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer ii, tile, is, ie
 real, dimension(ifull,wlev,6), intent(inout) :: dataout
 real, dimension(ifull,10), intent(inout) :: iceout
 real, dimension(ifull), intent(inout) :: depout,shout
@@ -548,8 +573,6 @@ depout=0.
 shout=0.
 
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -596,34 +619,32 @@ end subroutine mlosave
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Import sst for nudging
 
-subroutine mlo_import_ifull(mode,sst,ilev,diag,ifull,imax)
+subroutine mlo_import_ifull(mode,sst,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev,diag
+integer tile, is, ie
 real, dimension(:), intent(in) :: sst
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Import MLO data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_import_imax(mode,sst(is:ie),ilev,diag,water_g(tile),depth_g(tile),imax)
+  call mlo_import_imax(mode,sst(is:ie),ilev,diag,water_g(tile),depth_g(tile))
 end do
       
 return
 end subroutine mlo_import_ifull
 
-subroutine mlo_import_imax(mode,sst,ilev,diag,water,depth,imax)
+subroutine mlo_import_imax(mode,sst,ilev,diag,water,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev, diag
 real, dimension(imax), intent(in) :: sst
 type(waterdata), intent(inout) :: water
 type(depthdata), intent(in) :: depth
@@ -701,37 +722,38 @@ select case(mode)
     stop
 end select
 
+call mlocheck("MLO-import",water_temp=water%temp,water_sal=water%sal, &
+               water_u=water%u,water_v=water%v)
+
 return
 end subroutine mlo_import_imax
 
-subroutine mlo_impturb_ifull(mode,sst,ilev,diag,ifull,imax)
+subroutine mlo_impturb_ifull(mode,sst,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev, diag
+integer tile, is, ie
 real, dimension(:), intent(in) :: sst
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Import MLO data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_impturb_imax(mode,sst(is:ie),ilev,diag,turb_g(tile),depth_g(tile),imax)
+  call mlo_impturb_imax(mode,sst(is:ie),ilev,diag,turb_g(tile),depth_g(tile))
 end do
-      
+
 return
 end subroutine mlo_impturb_ifull
 
-subroutine mlo_impturb_imax(mode,sst,ilev,diag,turb,depth,imax)
+subroutine mlo_impturb_imax(mode,sst,ilev,diag,turb,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev, diag
 real, dimension(imax), intent(in) :: sst
 type(turbdata), intent(inout) :: turb
 type(depthdata), intent(in) :: depth
@@ -762,18 +784,16 @@ end select
 return
 end subroutine mlo_impturb_imax
 
-subroutine mloimport3d(mode,sst,diag,ifull,imax,wlev)
+subroutine mloimport3d(mode,sst,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev, mode, diag
-integer ii, tile, is, ie, ntiles
+integer, intent(in) :: mode,diag
+integer ii, tile, is, ie
 real, dimension(:,:), intent(in) :: sst
 
 if (diag>=1) write(6,*) "Import 3D MLO data"
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 select case(mode)
   case(0)
@@ -841,34 +861,32 @@ end subroutine mloimport3d
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Import ice temp
 
-subroutine mlo_impice_ifull(mode,tsn,diag,ifull,imax)
+subroutine mlo_impice_ifull(mode,tsn,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(in) :: tsn
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Import MLO ice data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_impice_imax(mode,tsn(is:ie),diag,ice_g(tile),depth_g(tile),imax)
+  call mlo_impice_imax(mode,tsn(is:ie),diag,ice_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_impice_ifull
 
-subroutine mlo_impice_imax(mode,tsn,diag,ice,depth,imax)
+subroutine mlo_impice_imax(mode,tsn,diag,ice,depth)
 
 implicit none
 
-integer, intent(in) :: imax, diag
+integer, intent(in) :: diag
 real, dimension(imax), intent(in) :: tsn
 type(icedata), intent(inout) :: ice
 type(depthdata), intent(in) :: depth
@@ -930,34 +948,32 @@ end subroutine mlo_impice_imax
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Export sst for nudging
 
-subroutine mlo_export_ifull(mode,sst,ilev,diag,ifull,imax)
+subroutine mlo_export_ifull(mode,sst,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev,diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: sst
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO SST data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_export_imax(mode,sst(is:ie),ilev,diag,water_g(tile),depth_g(tile),imax)
+  call mlo_export_imax(mode,sst(is:ie),ilev,diag,water_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_export_ifull
 
-subroutine mlo_export_imax(mode,sst,ilev,diag,water,depth,imax)
+subroutine mlo_export_imax(mode,sst,ilev,diag,water,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev,diag
 real, dimension(imax), intent(inout) :: sst
 type(waterdata), intent(in) :: water
 type(depthdata), intent(in) :: depth
@@ -1011,51 +1027,41 @@ select case(mode)
   case("ibot")
     where ( depth%dz(:,1)>=1.e-4 )      
       sst=real(depth%ibot)
-    end where
-  case("dwdx")
-    where ( depth%dz(:,1)>=1.e-4 )
-      sst=water%dwdx(:,ilev)
-    end where 
-  case("dwdy")
-    where ( depth%dz(:,1)>=1.e-4 )
-      sst=water%dwdy(:,ilev)
-    end where 
+    end where  
   case DEFAULT
-    write(6,*) "ERROR: Invalid mode for mloexport ",trim(mode)
+    write(6,*) "ERROR: Invalid mode ",trim(mode)
     stop    
 end select
 
 return
 end subroutine mlo_export_imax
 
-subroutine mlo_expturb_ifull(mode,sst,ilev,diag,ifull,imax)
+subroutine mlo_expturb_ifull(mode,sst,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev, diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: sst
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO turbulence data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_expturb_imax(mode,sst(is:ie),ilev,diag,turb_g(tile),depth_g(tile),imax)
+  call mlo_expturb_imax(mode,sst(is:ie),ilev,diag,turb_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_expturb_ifull
 
-subroutine mlo_expturb_imax(mode,sst,ilev,diag,turb,depth,imax)
+subroutine mlo_expturb_imax(mode,sst,ilev,diag,turb,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev, diag
 real, dimension(imax), intent(inout) :: sst
 type(turbdata), intent(in) :: turb
 type(depthdata), intent(in) :: depth
@@ -1069,47 +1075,45 @@ select case(mode)
   case("tke")
     where ( depth%dz(:,1)>=1.e-4 )
       sst=turb%k(:,ilev)
-    end where 
+    end where
   case("eps")
     where ( depth%dz(:,1)>=1.e-4 )
       sst=turb%eps(:,ilev)
-    end where 
+    end where
   case DEFAULT
     write(6,*) "ERROR: Invalid mode for mloexpturb ",trim(mode)
-    stop    
+    stop
 end select
 
 return
 end subroutine mlo_expturb_imax
 
-subroutine mlo_surf_ifull(mode,sst,diag,ifull,imax)
+subroutine mlo_surf_ifull(mode,sst,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: sst
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO surf data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_surf_imax(mode,sst(is:ie),diag,water_g(tile),ice_g(tile),depth_g(tile),imax)
+  call mlo_surf_imax(mode,sst(is:ie),diag,water_g(tile),ice_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_surf_ifull
 
-subroutine mlo_surf_imax(mode,sst,diag,water,ice,depth,imax)
+subroutine mlo_surf_imax(mode,sst,diag,water,ice,depth)
 
 implicit none
 
-integer, intent(in) :: imax, diag
+integer, intent(in) :: diag
 real, dimension(imax), intent(inout) :: sst
 type(waterdata), intent(in) :: water
 type(icedata), intent(in) :: ice
@@ -1132,18 +1136,16 @@ end select
 return
 end subroutine mlo_surf_imax
 
-subroutine mloexport3d(mode,sst,diag,ifull,imax,wlev)
+subroutine mloexport3d(mode,sst,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev, mode, diag
-integer ii, tile, is, ie, ntiles
+integer, intent(in) :: mode,diag
+integer ii, tile, is, ie
 real, dimension(:,:), intent(inout) :: sst
 
 if (diag>=1) write(6,*) "Export 3D MLO data"
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 select case(mode)
   case(0)
@@ -1202,34 +1204,32 @@ end subroutine mloexport3d
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Export ice temp
 
-subroutine mlo_expice_ifull(mode,tsn,diag,ifull,imax)
+subroutine mlo_expice_ifull(mode,tsn,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: tsn
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO ice data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_expice_imax(mode,tsn(is:ie),diag,ice_g(tile),depth_g(tile),imax)
+  call mlo_expice_imax(mode,tsn(is:ie),diag,ice_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_expice_ifull
 
-subroutine mlo_expice_imax(mode,tsn,diag,ice,depth,imax)
+subroutine mlo_expice_imax(mode,tsn,diag,ice,depth)
 
 implicit none
 
-integer, intent(in) :: imax, diag
+integer, intent(in) :: diag
 real, dimension(imax), intent(inout) :: tsn
 type(icedata), intent(in) :: ice
 type(depthdata), intent(in) :: depth
@@ -1291,19 +1291,17 @@ end subroutine mlo_expice_imax
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Return mixed layer depth
 
-subroutine mlodiag_old(mld,diag,ifull,imax)
+subroutine mlodiag_old(mld,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(out) :: mld
 
 if (diag>=1) write(6,*) "Export MLO mixed layer depth"
 mld=0.
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -1318,34 +1316,32 @@ end do
 return
 end subroutine mlodiag_old
 
-subroutine mlo_diag_ifull(mode,mld,ilev,diag,ifull,imax)
+subroutine mlo_diag_ifull(mode,mld,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev,diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: mld
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO diagnostic data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_diag_imax(mode,mld(is:ie),ilev,diag,dgwater_g(tile),depth_g(tile),imax)
+  call mlo_diag_imax(mode,mld(is:ie),ilev,diag,dgwater_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_diag_ifull
 
-subroutine mlo_diag_imax(mode,mld,ilev,diag,dgwater,depth,imax)
+subroutine mlo_diag_imax(mode,mld,ilev,diag,dgwater,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev, diag
 integer :: iqw
 real, dimension(imax), intent(inout) :: mld
 real, dimension(imax) :: work
@@ -1361,15 +1357,11 @@ if ( .not.depth%data_allocated ) return
 select case(mode)
   case("mixdepth")
     where ( depth%dz(:,1)>1.e-4 )  
-      mld = dgwater%mixdepth
-    end where
-  case("mixind")
-    where ( depth%dz(:,1)>1.e-4 )  
-      mld = real(dgwater%mixind)
+      mld=dgwater%mixdepth
     end where  
   case("rad")
     where ( depth%dz(:,1)>=1.e-4 )
-      mld = dgwater%rad(:,ilev)
+      mld=dgwater%rad(:,ilev)
     end where
   case("t0")
     if ( incradgam>0 ) then
@@ -1425,22 +1417,6 @@ select case(mode)
     where ( depth%dz(:,1)>=1.e-4 )  
       mld = dgwater%ws0_subsurf
     end where  
-  case("wu0")
-    where ( depth%dz(:,1)>=1.e-4 )  
-      mld = dgwater%wu0
-    end where
-  case("wv0")
-    where ( depth%dz(:,1)>=1.e-4 )  
-      mld = dgwater%wv0
-    end where
-  case("zo")
-    where ( depth%dz(:,1)>=1.e-4 )  
-      mld = dgwater%zo
-    end where  
-  case("bf")
-    where ( depth%dz(:,1)>=1.e-4 )  
-      mld = dgwater%bf
-    end where  
   case default
     write(6,*) "ERROR: Invalid mode for mlodiag with mode = ",trim(mode)
     stop
@@ -1449,34 +1425,11 @@ end select
 return
 end subroutine mlo_diag_imax
 
-subroutine mlo_update_diag_ifull(mode,mld,diag,ifull,imax)
+subroutine mlo_update_diag_imax(mode,dat,diag,dgwater,depth)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
-real, dimension(:), intent(in) :: mld
-character(len=*), intent(in) :: mode
-
-if (diag>=1) write(6,*) "Export MLO diagnostic data"
-if (.not.mlo_active) return
-
-ntiles = ifull/imax
-
-do tile = 1,ntiles
-  is = (tile-1)*imax + 1
-  ie = tile*imax
-  call mlo_update_diag_imax(mode,mld(is:ie),diag,dgwater_g(tile),depth_g(tile),imax)
-end do
-
-return
-end subroutine mlo_update_diag_ifull
-
-subroutine mlo_update_diag_imax(mode,dat,diag,dgwater,depth,imax)
-
-implicit none
-
-integer, intent(in) :: imax, diag
+integer, intent(in) :: diag
 real, dimension(imax), intent(in) :: dat
 type(dgwaterdata), intent(inout) :: dgwater
 type(depthdata), intent(in) :: depth
@@ -1504,34 +1457,32 @@ end select
 return
 end subroutine mlo_update_diag_imax
 
-subroutine mlo_diagice_ifull(mode,mld,diag,ifull,imax)
+subroutine mlo_diagice_ifull(mode,mld,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: mld
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO diagnostic data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_diagice_imax(mode,mld(is:ie),diag,dgice_g(tile),depth_g(tile),imax)
+  call mlo_diagice_imax(mode,mld(is:ie),diag,dgice_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mlo_diagice_ifull
 
-subroutine mlo_diagice_imax(mode,mld,diag,dgice,depth,imax)
+subroutine mlo_diagice_imax(mode,mld,diag,dgice,depth)
 
 implicit none
 
-integer, intent(in) :: imax, diag
+integer, intent(in) :: diag
 real, dimension(imax), intent(inout) :: mld
 type(dgicedata), intent(in) :: dgice
 type(depthdata), intent(in) :: depth
@@ -1570,12 +1521,12 @@ end subroutine mlo_diagice_imax
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Return roughness length for heat
 
-subroutine mloextra_ifull(mode,zoh,zmin,diag,ifull,imax)
+subroutine mloextra_ifull(mode,zoh,zmin,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, mode, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: mode,diag
+integer tile, is, ie
 real, dimension(:), intent(out) :: zoh
 real, dimension(:), intent(in) :: zmin
 
@@ -1583,24 +1534,22 @@ if (diag>=1) write(6,*) "Export additional MLO data"
 zoh=0.
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
   call mloextra_imax(mode,zoh(is:ie),zmin(is:ie),diag,          &
                      dgwater_g(tile),dgice_g(tile),ice_g(tile), &
-                     depth_g(tile),imax)
+                     depth_g(tile))
 end do
 
 return
 end subroutine mloextra_ifull
 
-subroutine mloextra_imax(mode,zoh,zmin,diag,dgwater,dgice,ice,depth,imax)
+subroutine mloextra_imax(mode,zoh,zmin,diag,dgwater,dgice,ice,depth)
 
 implicit none
 
-integer, intent(in) :: imax, mode, diag
+integer, intent(in) :: mode,diag
 real, dimension(imax), intent(out) :: zoh
 real, dimension(imax), intent(in) :: zmin
 type(dgwaterdata), intent(in) :: dgwater
@@ -1658,18 +1607,16 @@ end subroutine mloextra_imax
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Calculate screen diagnostics
 
-subroutine mloscrnout(tscrn,qgscrn,uscrn,u10,diag,ifull,imax)
+subroutine mloscrnout(tscrn,qgscrn,uscrn,u10,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag
+integer tile, is, ie
 real, dimension(:), intent(inout) :: tscrn,qgscrn,uscrn,u10
 
 if (diag>=1) write(6,*) "Export MLO 2m diagnostics"
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -1690,12 +1637,12 @@ end subroutine mloscrnout
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Calculate albedo data (VIS + NIR)
 
-subroutine mloalb2(istart,ifin,coszro,ovisalb,oniralb,diag,ifull,imax)
+subroutine mloalb2(istart,ifin,coszro,ovisalb,oniralb,diag)
 
 implicit none
 
-integer, intent(in) :: istart, ifin, ifull, imax, diag
-integer ifinish, ib, ie, ntiles
+integer, intent(in) :: istart,ifin,diag
+integer ifinish,ib,ie
 integer tile, js, je, kstart, kfinish, jstart, jfinish
 real, dimension(ifin), intent(in) :: coszro
 real, dimension(ifin), intent(inout) :: ovisalb,oniralb
@@ -1706,7 +1653,6 @@ if (diag>=1) write(6,*) "Export MLO albedo data vis/nir"
 if (.not.mlo_active) return
 
 ifinish = istart + ifin - 1
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   js = (tile-1)*imax + 1 ! js:je is the tile portion of 1:ifull
@@ -1764,12 +1710,12 @@ end subroutine mloalb2
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Calculate albedo data (VIS-DIR, VIS-DIF, NIR-DIR & NIR-DIF)
 
-subroutine mloalb4(istart,ifin,coszro,ovisdir,ovisdif,onirdir,onirdif,diag,ifull,imax)
+subroutine mloalb4(istart,ifin,coszro,ovisdir,ovisdif,onirdir,onirdif,diag)
 
 implicit none
 
-integer, intent(in) :: istart, ifin, ifull, imax, diag
-integer ifinish, ib, ie, ntiles
+integer, intent(in) :: istart,ifin,diag
+integer ifinish,ib,ie
 integer tile, js, je, kstart, kfinish, jstart, jfinish
 real, dimension(ifin), intent(in) :: coszro
 real, dimension(ifin), intent(inout) :: ovisdir,ovisdif,onirdir,onirdif
@@ -1779,7 +1725,6 @@ if (diag>=1) write(6,*) "Export MLO albedo vis/nir/dir/dif"
 if (.not.mlo_active) return
 
 ifinish = istart + ifin - 1 ! istart:ifinish is the requested portion of 1:ifull
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   js = (tile-1)*imax + 1 ! js:je is the tile portion of 1:ifull
@@ -1842,32 +1787,29 @@ end subroutine mloalb4
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Regrid MLO data
 
-subroutine mloregrid(wlin,sigin,depin,mloin,mlodat,mode,ifull,imax,wlev)
+subroutine mloregrid(wlin,sigin,depin,mloin,mlodat,mode)
 
 implicit none
 
-integer, intent(in) :: wlin, ifull, imax, wlev, mode
-integer tile, is, ie, ntiles
-real, dimension(:), intent(in) :: sigin
+integer, intent(in) :: wlin,mode
+integer tile, is, ie
+real, dimension(:,:), intent(in) :: sigin
 real, dimension(:), intent(in) :: depin
 real, dimension(:,:), intent(in) :: mloin
 real, dimension(:,:), intent(inout) :: mlodat
-real, dimension(wlin) :: sigin_tmp
-real, dimension(imax,wlin) :: mloin_tmp
+real, dimension(imax,wlin) :: mloin_tmp, sigin_tmp
 real, dimension(imax,wlev) :: mlodat_tmp
 
 if ( .not.mlo_active ) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  sigin_tmp(1:wlin) = sigin(1:wlin)
+  sigin_tmp(1:imax,1:wlin) = sigin(is:ie,1:wlin)
   mloin_tmp(1:imax,1:wlin) = mloin(is:ie,1:wlin)
   mlodat_tmp(1:imax,1:wlev) = mlodat(is:ie,1:wlev)
   call mloregrid_work(wlin,sigin_tmp,depin(is:ie),mloin_tmp,mlodat_tmp,mode, &
-                      depth_g(tile),imax,wlev)
+                      depth_g(tile))
   mlodat(is:ie,1:wlev) = mlodat_tmp(1:imax,1:wlev)
 end do
 
@@ -1875,43 +1817,45 @@ return
 end subroutine mloregrid
 
 subroutine mloregrid_work(wlin,sig_tmp,depin,mloin,mlodat,mode, &
-                          depth,imax,wlev)
+                          depth)
 
 implicit none
 
-integer, intent(in) :: wlin, imax, wlev, mode
+integer, intent(in) :: wlin,mode
 integer iqw,ii,jj,jj_found,pos(1)
-real, dimension(wlin), intent(in) :: sig_tmp
+real, dimension(imax,wlin), intent(in) :: sig_tmp
 real, dimension(imax), intent(in) :: depin
 real, dimension(imax,wlin), intent(in) :: mloin
 real, dimension(imax,wlev), intent(inout) :: mlodat
-real, dimension(wlin) :: sgin, dpin
+real, dimension(wlin) :: dpin, sigin_tmp
 real, dimension(wlev) :: sig
-real, dimension(imax,wlin) :: depthin
+real, dimension(imax,wlin) :: sigin
 real x
 type(depthdata), intent(in) :: depth
 
 if ( .not.mlo_active ) return
 if ( .not.depth%data_allocated ) return
 
-if ( sig_tmp(1)>sig_tmp(wlin) ) then
-  write(6,*) "ERROR: Input levels for MLO are in reverse order"
-  write(6,*) "sig_tmp ",sig_tmp(:)
-  stop
-end if
+do iqw = 1,imax
+  if ( sig_tmp(iqw,1)>sig_tmp(iqw,wlin) ) then
+    write(6,*) "ERROR: Input levels for MLO are in reverse order"
+    write(6,*) "sig_tmp ",sig_tmp(iqw,:)
+    stop
+  end if
+end do  
 
 if ( any(sig_tmp>1.) ) then
   ! found z* levels
   do ii = 1,wlin
     do iqw = 1,imax  
-      depthin(iqw,ii) = sig_tmp(ii)
+      sigin(iqw,ii) = sig_tmp(iqw,ii)/max(depin(iqw),1.e-8)
     end do  
   end do  
 else
   ! found sigma levels  
   do ii = 1,wlin
     do iqw = 1,imax  
-      depthin(iqw,ii) = sig_tmp(ii)*depin(iqw)
+      sigin(iqw,ii) = sig_tmp(iqw,ii)
     end do  
   end do
 end if
@@ -1919,7 +1863,7 @@ end if
 select case(mode)
   case(0,1) ! interpolate to depth
     do iqw = 1,imax
-      dpin(1:wlin) = depthin(iqw,1:wlin)
+      dpin(1:wlin) = min( sigin(iqw,1:wlin)*depin(iqw), depin(iqw) )  
       if ( wlev==wlin ) then
         if ( all( abs(depth%depth(iqw,1:wlev)-dpin(1:wlev))/depth%depth(iqw,1:wlev)<1.e-6 ) ) then
           mlodat(iqw,1:wlev) = mloin(iqw,1:wlev)
@@ -1929,12 +1873,6 @@ select case(mode)
       do ii = 1,wlev
         if ( depth%depth(iqw,ii)<=dpin(1) ) then
           mlodat(iqw,ii) = mloin(iqw,1)
-        else if ( depth%depth(iqw,ii) >= depin(iqw) ) then
-          if ( ii==1 ) then
-            mlodat(iqw,ii) = mloin(iqw,1)  
-          else
-            mlodat(iqw,ii) = mlodat(iqw,ii-1)  
-          end if
         else
           ! search down column.  May have multiple levels with same depth, so
           ! we want the first level of the same depth.
@@ -1957,22 +1895,22 @@ select case(mode)
   case(2,3) ! interpolate to sigma level
     do iqw = 1,imax
       sig = depth%depth(iqw,:)/max(depth%depth_hl(iqw,wlev),1.e-20)
-      sgin = depthin(iqw,1:wlin)/max(depin(iqw),1.e-20)
       if ( wlev==wlin ) then
-        if ( all( abs(sig(1:wlev)-sgin(1:wlev))<1.e-6 ) ) then
+        if ( all( abs(sig(1:wlev)-sigin(iqw,1:wlev))<1.e-6 ) ) then
           mlodat(iqw,1:wlev) = mloin(iqw,1:wlev)
           cycle
         end if
       end if
       do ii = 1,wlev
-        if ( sig(ii)>=sgin(wlin) ) then
+        if ( sig(ii)>=sigin(iqw,wlin) ) then
           mlodat(iqw,ii) = mloin(iqw,wlin)
-        else if ( sig(ii)<=sgin(1) ) then
+        else if ( sig(ii)<=sigin(iqw,1) ) then
           mlodat(iqw,ii) = mloin(iqw,1)
         else
-          pos = maxloc(sgin,sgin<sig(ii))
+          sigin_tmp = sigin(iqw,:)  
+          pos = maxloc(sigin_tmp,sigin_tmp<sig(ii))
           pos(1) = max(1,min(wlin-1,pos(1)))
-          x = (sig(ii)-sgin(pos(1)))/max(sgin(pos(1)+1)-sgin(pos(1)),1.e-20)
+          x = (sig(ii)-sigin(iqw,pos(1)))/max(sigin(iqw,pos(1)+1)-sigin(iqw,pos(1)),1.e-20)
           x = max(0.,min(1.,x))
           mlodat(iqw,ii) = mloin(iqw,pos(1)+1)*x+mloin(iqw,pos(1))*(1.-x)
         end if
@@ -1989,19 +1927,17 @@ end subroutine mloregrid_work
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Export ocean depth data
 
-subroutine mloexpdep_old(mode,odep,ii,diag,ifull,imax)
+subroutine mloexpdep_old(mode,odep,ii,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, mode, ii, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: mode,ii,diag
+integer tile, is, ie
 real, dimension(:), intent(out) :: odep
 
 if (diag>=1) write(6,*) "Export MLO ocean depth data"
 odep=0.
 if (.not.mlo_active) return
-
-ntiles = ifull/imax
 
 select case(mode)
   case(0)
@@ -2032,34 +1968,32 @@ end select
 return
 end subroutine mloexpdep_old
 
-subroutine mlo_export_depth_ifull(mode,odep,ilev,diag,ifull,imax)
+subroutine mlo_export_depth_ifull(mode,odep,ilev,diag)
 
 implicit none
 
-integer, intent(in) :: ifull, imax, ilev, diag
-integer tile, is, ie, ntiles
+integer, intent(in) :: ilev,diag
+integer tile, is, ie
 real, dimension(:), intent(out) :: odep
 character(len=*), intent(in) :: mode
 
 if (diag>=1) write(6,*) "Export MLO depth data"
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlo_export_depth_imax(mode,odep(is:ie),ilev,diag,depth_g(tile),imax)
+  call mlo_export_depth_imax(mode,odep(is:ie),ilev,diag,depth_g(tile))
 end do
       
 return
 end subroutine mlo_export_depth_ifull
 
-subroutine mlo_export_depth_imax(mode,odep,ilev,diag,depth,imax)
+subroutine mlo_export_depth_imax(mode,odep,ilev,diag,depth)
 
 implicit none
 
-integer, intent(in) :: imax, ilev, diag
+integer, intent(in) :: ilev,diag
 integer iqw, ii
 real, dimension(imax), intent(out) :: odep
 type(depthdata), intent(in) :: depth
@@ -2110,8 +2044,9 @@ subroutine mloexpdensity(odensity,alpha,beta,tt,ss,ddz,pxtr,diag,rawrho)
 implicit none
 
 integer, intent(in) :: diag
+real, dimension(:,:), intent(in) :: tt
 real, dimension(:), intent(in) :: pxtr
-real, dimension(:,:), intent(in) :: tt,ss,ddz
+real, dimension(:,:), intent(in) :: ss,ddz
 real, dimension(:,:), intent(out) :: odensity,alpha,beta
 logical, intent(in), optional :: rawrho
 logical rawmode
@@ -2135,33 +2070,29 @@ end subroutine mloexpdensity
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Extract melting temperature
 
-subroutine mloexpmelt(omelt,ifull,imax)
+subroutine mloexpmelt(omelt)
 
 implicit none
 
-integer, intent(in) :: ifull, imax
-integer tile, is, ie, ntiles
+integer tile, is, ie
 real, dimension(:), intent(out) :: omelt
 
 omelt=273.16
 if (.not.mlo_active) return
 
-ntiles = ifull/imax
-
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mloexpmelt_work(omelt(is:ie),water_g(tile),depth_g(tile),imax)
+  call mloexpmelt_work(omelt(is:ie),water_g(tile),depth_g(tile))
 end do
 
 return
 end subroutine mloexpmelt
     
-subroutine mloexpmelt_work(omelt,water,depth,imax)
+subroutine mloexpmelt_work(omelt,water,depth)
 
 implicit none
 
-integer, intent(in) :: imax
 real, dimension(imax), intent(inout) :: omelt
 real, dimension(imax) :: tmelt
 type(waterdata), intent(in) :: water
@@ -2170,7 +2101,7 @@ type(depthdata), intent(in) :: depth
 if ( .not.mlo_active ) return
 if ( .not.depth%data_allocated ) return
 
-call calcmelt(tmelt,water,imax)
+call calcmelt(tmelt,water)
 where ( depth%dz(:,1)>=1.e-4 ) 
   omelt = tmelt
 end where  
@@ -2186,15 +2117,12 @@ pure subroutine mloexpgamm(gamm,ip_dic,ip_dsn,diag)
 implicit none
 
 integer, intent(in) :: diag
-integer nx
 real, dimension(:), intent(in) :: ip_dic, ip_dsn
 real, dimension(:,:), intent(out) :: gamm
 
-nx = size(gamm,1)
-
-gamm(1:nx,1) = gammi
-gamm(1:nx,2) = max(ip_dsn(1:nx),0.)*cps
-gamm(1:nx,3) = max(ip_dic(1:nx),0.)*0.5*cpi
+gamm(1:ifull,1)=gammi
+gamm(1:ifull,2)=max(ip_dsn(1:ifull),0.)*cps
+gamm(1:ifull,3)=max(ip_dic(1:ifull),0.)*0.5*cpi
 
 return
 end subroutine mloexpgamm
@@ -2206,9 +2134,8 @@ subroutine mlovlevels(ans,sigma)
 
 implicit none
 
-integer wlev
-real, dimension(:), intent(out) :: ans
-real, dimension(size(ans)+1) :: ans_hl
+real, dimension(wlev), intent(out) :: ans
+real, dimension(wlev+1) :: ans_hl
 logical, intent(in), optional :: sigma
 logical usesigma
 
@@ -2216,8 +2143,6 @@ usesigma = .false.
 if ( present(sigma) ) then
   usesigma = sigma
 end if
-
-wlev = size(ans)
 
 select case(mlosigma)
   case(4,5,6,7)
@@ -2243,17 +2168,15 @@ end subroutine mlovlevels
 
 subroutine mloeval_standard(sst,zo,cd,cds,umod,fg,eg,evspsbl,sbl,wetfac,epot,epan,fracice, &
                    siced,snowd,dt,zmin,zmins,sg,rg,precp,precs,uatm,vatm,temp,qg,ps,       &
-                   visnirratio,fbvis,fbnir,inflow,diag,calcprog,ifull,imax,wlev)                   
+                   visnirratio,fbvis,fbnir,inflow,diag,calcprog)                   
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev, diag, calcprog
-integer tile, is, ie, ntiles
+integer, intent(in) :: diag, calcprog
+integer tile, is, ie
 real, intent(in) :: dt
 real, dimension(:), intent(in) :: sg,rg,precp,precs,uatm,vatm,temp,qg,ps,visnirratio,fbvis,fbnir,inflow,zmin,zmins
 real, dimension(:), intent(inout) :: sst,zo,cd,cds,umod,fg,eg,evspsbl,sbl,wetfac,fracice,siced,epot,epan,snowd
-
-ntiles = ifull/imax
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -2265,7 +2188,7 @@ do tile = 1,ntiles
                      temp(is:ie),qg(is:ie),ps(is:ie),visnirratio(is:ie),fbvis(is:ie),               &
                      fbnir(is:ie),inflow(is:ie),diag,calcprog,                                      &
                      depth_g(tile),dgice_g(tile),dgscrn_g(tile),dgwater_g(tile),                    &
-                     ice_g(tile),water_g(tile),turb_g(tile),imax,wlev)
+                     ice_g(tile),water_g(tile),turb_g(tile))
 end do
 
 return
@@ -2275,11 +2198,11 @@ subroutine mloeval_thread(sst,zo,cd,cds,umod,fg,eg,evspsbl,sbl,wetfac,epot,epan,
                    siced,snowd,dt,zmin,zmins,sg,rg,precp,precs,uatm,vatm,temp,qg,ps,       &
                    visnirratio,fbvis,fbnir,inflow,diag,calcprog,                           &
                    depth,dgice,dgscrn,dgwater,ice,water,                                   &
-                   turb,imax,wlev)                   
+                   turb)                   
 
 implicit none
 
-integer, intent(in) :: imax, wlev, diag, calcprog
+integer, intent(in) :: diag, calcprog
 real, intent(in) :: dt
 real, dimension(imax), intent(in) :: sg,rg,precp,precs,uatm,vatm,temp,qg,ps,visnirratio,fbvis,fbnir,inflow,zmin,zmins
 real, dimension(imax), intent(inout) :: sst,zo,cd,cds,umod,fg,eg,evspsbl,sbl,wetfac,fracice,siced,epot,epan,snowd
@@ -2301,8 +2224,7 @@ atm_snd = precs
 call mloeval_work(dt,zmin,zmins,sg,rg,atm_rnd,atm_snd,uatm,vatm,          &
                    temp,qg,ps,                                            &
                    visnirratio,fbvis,fbnir,inflow,diag,                   &
-                   calcprog,depth,dgice,dgscrn,dgwater,ice,water,turb,    &
-                   imax,wlev)
+                   calcprog,depth,dgice,dgscrn,dgwater,ice,water,turb)
 
 workb  =emisice**0.25*ice%tsurf
 dumazmin=max(zmin,dgwater%zo+0.2,zoseaice+0.2)
@@ -2328,108 +2250,90 @@ end where
 return
 end subroutine mloeval_thread
 
-subroutine mlo_updatekm(km_o,ks_o,gammas_o,dt,diag,        &
-                        depth,depth_hl,dz,dz_hl,ibot,      &
-                        data_allocated,                    &
-                        temp,sal,u,v,                      &
-                        ubot,vbot,utop,vtop,               &
-                        dwdx,dwdy,wu0,wv0,zo,              &
-                        bf,mixdepth,mixind,                &
-                        wt0,rad,                           &
-                        k,eps,imax,wlev)
+subroutine mlo_updatekm_imax(km_o,ks_o,gammas_o,dt,diag, &
+                             depth,ice,dgwater,water,turb)                   
 
 implicit none
 
-integer, intent(in) :: imax, wlev, diag
+integer, intent(in) :: diag
 integer ii, iqw
 real, intent(in) :: dt
 real, dimension(imax,wlev), intent(out) :: km_o, ks_o, gammas_o
 real, dimension(imax,wlev) :: gammas, km_hl, ks_hl
-real, dimension(imax) :: t0
-real, dimension(imax,wlev), intent(in) :: depth, dz
-real, dimension(imax,wlev+1), intent(in) :: depth_hl
-real, dimension(imax,2:wlev), intent(in) :: dz_hl
-integer, dimension(imax), intent(in) :: ibot
-logical, intent(in) :: data_allocated
-real, dimension(imax,wlev), intent(in) :: temp, sal
-real, dimension(imax,wlev), intent(in) :: u, v
-real, dimension(imax), intent(inout) :: ubot, vbot, utop, vtop
-real, dimension(imax,wlev), intent(in) :: dwdx, dwdy
-real, dimension(imax), intent(in) :: wu0, wv0, zo
-real, dimension(imax), intent(in) :: bf, mixdepth
-integer, dimension(imax), intent(in) :: mixind
-real, dimension(imax), intent(in) :: wt0
-real, dimension(imax,wlev), intent(in) :: rad
-real, dimension(imax,wlev), intent(inout) :: k, eps
+real, dimension(imax) :: d_zcr, t0
+type(icedata), intent(in) :: ice
+type(dgwaterdata), intent(inout) :: dgwater
+type(waterdata), intent(inout) :: water
+type(depthdata), intent(in) :: depth
+type(turbdata), intent(inout) :: turb
 
 if (diag>=2) write(6,*) "THREAD: Update diffuion coeff"
 km_o = 0.
 ks_o = 0.
 gammas_o = 0.
-if ( .not.mlo_active .or. .not.data_allocated ) return
+if ( .not.mlo_active .or. .not.depth%data_allocated ) return
 
 km_hl = 0.
 ks_hl = 0.
 gammas = 0.
+where ( depth%dz(:,1)>1.e-4 )
+  d_zcr = max(1.+max(water%eta,-delwater)/depth%depth_hl(:,wlev+1),minwater/depth%depth_hl(:,wlev+1))
+elsewhere
+  d_zcr = 1.
+end where
 
-call mlo_calc_k(km_hl,ks_hl,gammas,dt,k,eps,depth,depth_hl,dz,dz_hl, &
-                ibot,wu0,wv0,zo,temp,sal,u,v,ubot,vbot,utop,vtop,    &
-                dwdx,dwdy,bf,mixdepth,mixind,imax,wlev)
+call mlo_calc_k(km_hl,ks_hl,gammas,dt,d_zcr,depth,dgwater,water,turb)
 
 do ii = 1,wlev
-  where ( dz(:,ii)>=1.e-4 )
+  where ( depth%dz(:,ii)>=1.e-4 )
     km_o(:,ii) = km_hl(:,ii) ! half levels
     ks_o(:,ii) = ks_hl(:,ii)
   end where  
 end do
-
 if ( oclosure==0 ) then
   if ( incradgam>0 ) then
     ! include radiation in counter-gradient term
     do iqw = 1,imax
-      t0(iqw) = wt0(iqw) + sum(rad(iqw,1:mixind(iqw)))
+      t0(iqw) = dgwater%wt0(iqw) + sum(dgwater%rad(iqw,1:dgwater%mixind(iqw)))
     end do
   else
-    t0(:) = wt0(:)
+    t0 = dgwater%wt0
   end if    
   do ii = 1,wlev
-    where ( dz(:,ii)>=1.e-4 )
+    where ( depth%dz(:,ii)>=1.e-4 )
       gammas(:,ii) = gammas(:,ii)*t0
       gammas_o(:,ii) = gammas(:,ii)
     end where
   end do  
 else
-  gammas_o(:,:) = 0.
+  gammas_o = 0.
 end if
 
 return
-end subroutine mlo_updatekm
+end subroutine mlo_updatekm_imax
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Form seaice before flux calculations
 
-subroutine mlonewice(ifull,imax,wlev)
+subroutine mlonewice
 
 implicit none
 
-integer, intent(in) :: ifull, imax, wlev
-integer tile, is, ie, ntiles
-
-ntiles = ifull/imax
+integer tile, is, ie
 
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
   ie = tile*imax
-  call mlonewice_thread(0,depth_g(tile),ice_g(tile),water_g(tile),imax,wlev)  
+  call mlonewice_thread(0,depth_g(tile),ice_g(tile),water_g(tile))  
 end do
 
 end subroutine mlonewice
 
-subroutine mlonewice_thread(diag,depth,ice,water,imax,wlev)
+subroutine mlonewice_thread(diag,depth,ice,water)
 
 implicit none
 
-integer, intent(in) :: imax, wlev, diag
+integer, intent(in) :: diag
 type(icedata), intent(inout) :: ice
 type(waterdata), intent(inout) :: water
 type(depthdata), intent(in) :: depth
@@ -2437,8 +2341,27 @@ type(depthdata), intent(in) :: depth
 if (diag>=1) write(6,*) "Form new ice"
 if ( .not.mlo_active .or. .not.depth%data_allocated ) return
 
-call mlonewice_work(depth,ice,water,imax,wlev)
+call mlonewice_work(depth,ice,water)
 
 end subroutine mlonewice_thread
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+! Update exponential weighted moving average
+
+subroutine mlo_uvshear(dt)
+
+implicit none
+
+integer tile, is, ie
+real, intent(in) :: dt
+
+do tile = 1,ntiles
+  is = (tile-1)*imax + 1
+  ie = tile*imax
+  if ( .not.mlo_active .or. .not.depth_g(tile)%data_allocated ) cycle
+  call mlo_uvw(dt,water_g(tile),depth_g(tile))  
+end do
+
+end subroutine mlo_uvshear
 
 end module mlo_ctrl

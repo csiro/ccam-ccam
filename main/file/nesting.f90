@@ -319,7 +319,7 @@ if ( namip==0 ) then     ! namip SSTs/sea-ice take precedence
         end if
       end if
       if ( wl==1 ) then ! switch to 2D if 3D data is missing
-        call mloexpmelt(timelt,ifull,imax)
+        call mloexpmelt(timelt)
         !timelt = min( timelt, 271.2, tgg(:,1) )
         timelt = min( timelt+0.01, tgg(:,1) )
         dumaa(:,1,1) = (cona*tssa+conb*tssb)*(1.-fraciceb) + timelt*fraciceb
@@ -557,7 +557,7 @@ if ( mtimer>=mtimec .and. mod(nint(ktau*dt),60)==0 ) then
             end if
           end if
           if ( wl==1 ) then ! switch to 2D data if 3D is missing
-            call mloexpmelt(timelt,ifull,imax)
+            call mloexpmelt(timelt)
             !timelt(:) = min( timelt(:), 271.2, tgg(:,1) )
             timelt(:) = min( timelt(:)+0.01, tgg(:,1) )
             sssc(:,1,1) = (cona*tssa(:) + (1.-cona)*tssb(:))*(1.-fraciceb(:)) + timelt*fraciceb(:)
@@ -1798,7 +1798,7 @@ end if
 wtr(:,:) = .false.
 do k = 1,ol
   dz(:) = 0.  
-  call mloexpdep(1,dz(:),k,0,ifull,imax)
+  call mloexpdep(1,dz(:),k,0)
   where ( dz(:)>1.e-4 )
     wtr(:,k) = .true.  
   end where  
@@ -1807,7 +1807,7 @@ end do
 
 if ( nud_sfh/=0 ) then
   old = sfh
-  call mloexport("eta",old,0,0,ifull,imax)
+  call mloexport("eta",old,0,0)
   where ( wtr(:,1) )
     diffh_l(:,1) = sfh - old
   elsewhere
@@ -1826,7 +1826,7 @@ do kbb = ktopmlo,kc,kblock
     do k = kln,klx
       kb = k - kln + 1
       old = sstb(:,k)
-      call mloexport("temp",old,k,0,ifull,imax)
+      call mloexport("temp",old,k,0)
       where ( wtr(:,k) )
         diff_l(:,kb) = sstb(:,k) - old
       elsewhere
@@ -1839,7 +1839,7 @@ do kbb = ktopmlo,kc,kblock
     do k = kln,klx
       kb = k - kln + 1
       old = sssb(:,k)
-      call mloexport("sal",old,k,0,ifull,imax)
+      call mloexport("sal",old,k,0)
       where ( wtr(:,k) .and. old>minsal .and. sssb(:,k)>minsal )
         diffs_l(:,kb) = sssb(:,k) - old
       elsewhere
@@ -1852,14 +1852,14 @@ do kbb = ktopmlo,kc,kblock
     do k = kln,klx
       kb = k - kln + 1
       old = suvb(:,k,1)
-      call mloexport("u",old,k,0,ifull,imax)
+      call mloexport("u",old,k,0)
       where ( wtr(:,k) )
         diffu_l(:,kb) = suvb(:,k,1) - old
       elsewhere
         diffu_l(:,kb) = 0.
       end where
       old = suvb(:,k,2)
-      call mloexport("v",old,k,0,ifull,imax)
+      call mloexport("v",old,k,0)
       where ( wtr(:,k) )
         diffv_l(:,kb) = suvb(:,k,2) - old
       elsewhere
@@ -1898,16 +1898,16 @@ do kbb = ktopmlo,kc,kblock
       ka = min(wl, k)
       kb = k - kln + 1
       old = sstb(:,ka)
-      call mloexport("temp",old,k,0,ifull,imax)
+      call mloexport("temp",old,k,0)
       old = old + min( max( diff_l(:,kb)*nudgewgt, 271.16-wrtemp-old ), 373.16-wrtemp-old )
-      call mloimport("temp",old,k,0,ifull,imax)
+      call mloimport("temp",old,k,0)
     end do
     if ( klx==kc ) then
       do k = kc+1,kbotmlo
         old = sstb(:,ka)
-        call mloexport("temp",old,k,0,ifull,imax)
+        call mloexport("temp",old,k,0)
         old = old + min( max( diff_l(:,kb)*nudgewgt, 271.16-wrtemp-old ), 373.16-wrtemp-old )
-        call mloimport("temp",old,k,0,ifull,imax)
+        call mloimport("temp",old,k,0)
       end do
     end if
   end if
@@ -1917,22 +1917,22 @@ do kbb = ktopmlo,kc,kblock
       ka = min(wl, k)
       kb = k-kln+1
       old = sssb(:,ka)
-      call mloexport("sal",old,k,0,ifull,imax)
+      call mloexport("sal",old,k,0)
       where ( old>minsal )
         diffs_l(:,kb) = max( diffs_l(:,kb), (minsal-old)/nudgewgt )
         old = old + diffs_l(:,kb)*nudgewgt
       end where  
-      call mloimport("sal",old,k,0,ifull,imax)
+      call mloimport("sal",old,k,0)
     end do
     if ( klx==kc ) then
       do k = kc+1,kbotmlo
         old = sssb(:,ka)
-        call mloexport("sal",old,k,0,ifull,imax)
+        call mloexport("sal",old,k,0)
         where ( old>minsal )
           diffs_l(:,kb) = max( diffs_l(:,kb), (minsal-old)/nudgewgt )  
           old = old + diffs_l(:,kb)*nudgewgt ! kb saved from above loop
         end where  
-        call mloimport("sal",old,k,0,ifull,imax)
+        call mloimport("sal",old,k,0)
       end do
     end if
   end if
@@ -1942,9 +1942,9 @@ do kbb = ktopmlo,kc,kblock
       ka = min(wl, k)
       kb = k - kln + 1
       old = suvb(:,ka,1)
-      call mloexport("u",old,k,0,ifull,imax)
+      call mloexport("u",old,k,0)
       old = old + diffu_l(:,kb)*nudgewgt
-      call mloimport("u",old,k,0,ifull,imax)
+      call mloimport("u",old,k,0)
       if ( allocated(oldu1) ) then
         oldu1(:,k) = oldu1(:,k) + diffu_l(:,kb)*nudgewgt
         oldu2(:,k) = oldu2(:,k) + diffu_l(:,kb)*nudgewgt
@@ -1953,9 +1953,9 @@ do kbb = ktopmlo,kc,kblock
     if ( klx==kc ) then
       do k = kc+1,kbotmlo
         old = suvb(:,ka,1)
-        call mloexport("u",old,k,0,ifull,imax)
+        call mloexport("u",old,k,0)
         old = old + diffu_l(:,kb)*nudgewgt ! kb saved from above loop
-        call mloimport("u",old,k,0,ifull,imax)
+        call mloimport("u",old,k,0)
         if ( allocated(oldu1) ) then
           oldu1(:,k) = oldu1(:,k) + diffu_l(:,kb)*nudgewgt
           oldu2(:,k) = oldu2(:,k) + diffu_l(:,kb)*nudgewgt
@@ -1966,9 +1966,9 @@ do kbb = ktopmlo,kc,kblock
       ka = min(wl, k)
       kb = k - kln + 1
       old = suvb(:,ka,2)
-      call mloexport("v",old,k,0,ifull,imax)
+      call mloexport("v",old,k,0)
       old = old + diffv_l(:,kb)*nudgewgt
-      call mloimport("v",old,k,0,ifull,imax)
+      call mloimport("v",old,k,0)
       if ( allocated(oldv1) ) then
         oldv1(:,k) = oldv1(:,k) + diffv_l(:,kb)*nudgewgt
         oldv2(:,k) = oldv2(:,k) + diffv_l(:,kb)*nudgewgt
@@ -1977,9 +1977,9 @@ do kbb = ktopmlo,kc,kblock
     if ( klx==kc ) then
       do k = kc+1,kbotmlo
         old = suvb(:,ka,2)
-        call mloexport("v",old,k,0,ifull,imax)
+        call mloexport("v",old,k,0)
         old = old + diffv_l(:,kb)*nudgewgt
-        call mloimport("v",old,k,0,ifull,imax)
+        call mloimport("v",old,k,0)
         if ( allocated(oldv1) ) then
           oldv1(:,k) = oldv1(:,k) + diffv_l(:,kb)*nudgewgt
           oldv2(:,k) = oldv2(:,k) + diffv_l(:,kb)*nudgewgt
@@ -1992,9 +1992,9 @@ end do
      
 if ( nud_sfh/=0 ) then
   old = sfh
-  call mloexport("eta",old,0,0,ifull,imax)
+  call mloexport("eta",old,0,0)
   old = old + diffh_l(:,1)*nudgewgt
-  call mloimport("eta",old,0,0,ifull,imax)
+  call mloimport("eta",old,0,0)
 end if
 
 return
@@ -2821,10 +2821,10 @@ if (nud_sst/=0) then
   do k=ktopmlo,kbotmlo
     ka=min(k,wl)
     old=new(:,ka)
-    call mloexport("temp",old,k,0,ifull,imax)
+    call mloexport("temp",old,k,0)
     !old=old*(1.-wgt)+max(new(:,ka),275.16-wrtemp)*wgt
     old=old*(1.-wgt)+max(new(:,ka),271.16-wrtemp)*wgt
-    call mloimport("temp",old,k,0,ifull,imax)
+    call mloimport("temp",old,k,0)
   end do
 end if
       
@@ -2832,12 +2832,12 @@ if (nud_sss/=0) then
   do k=ktopmlo,kbotmlo
     ka=min(k,wl)
     old=sssb(:,ka)
-    call mloexport("sal",old,k,0,ifull,imax)
+    call mloexport("sal",old,k,0)
     where ( old>minsal .and. sssb(:,ka)>minsal )
       old=old*(1.-wgt)+sssb(:,ka)*wgt
       old=max(old,0.)
     end where  
-    call mloimport("sal",old,k,0,ifull,imax)
+    call mloimport("sal",old,k,0)
   end do
 end if
       
@@ -2845,22 +2845,22 @@ if (nud_ouv/=0) then
   do k=ktopmlo,kbotmlo
     ka=min(k,wl)
     old=suvb(:,ka,1)
-    call mloexport("u",old,k,0,ifull,imax)
+    call mloexport("u",old,k,0)
     old=old*(1.-wgt)+suvb(:,ka,1)*wgt
-    call mloimport("u",old,k,0,ifull,imax)
+    call mloimport("u",old,k,0)
     ka=min(k,wl)
     old=suvb(:,ka,2)
-    call mloexport("v",old,k,0,ifull,imax)
+    call mloexport("v",old,k,0)
     old=old*(1.-wgt)+suvb(:,ka,2)*wgt
-    call mloimport("v",old,k,0,ifull,imax) 
+    call mloimport("v",old,k,0) 
   end do
 end if
 
 if (nud_sfh/=0) then
   old=sfh
-  call mloexport("eta",old,0,0,ifull,imax)
+  call mloexport("eta",old,0,0)
   old=old*(1.-wgt)+sfh*wgt
-  call mloimport("eta",old,0,0,ifull,imax)
+  call mloimport("eta",old,0,0)
 end if
       
 return

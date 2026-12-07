@@ -57,9 +57,9 @@ river_vel(1:ifull) = 0.
 river_dx(1:ifull) = 1.e-9
 river_discharge(1:ifull) = 0.
 river_outdir(1:ifull) = -1
-k0(1:ifull) = 0.
-gwmask(1:ifull) = 0.
-wtd(1:ifull) = 0.
+k0(:) = 0.
+gwmask(:) = 0.
+wtd(:) = 0.
   
 return
 end subroutine riverarrays_init

@@ -126,8 +126,8 @@ dd(:) = 0.
 dep(:,:) = 0.
 dz(:,:) = 0.
 do ii = 1,ol
-  call mloexpdep("depth_fl",dep(:,ii),ii,0,ifull,imax)
-  call mloexpdep("depth_dz_fl",dz(:,ii),ii,0,ifull,imax)
+  call mloexpdep("depth_fl",dep(:,ii),ii,0)
+  call mloexpdep("depth_dz_fl",dz(:,ii),ii,0)
 end do
 dephl(:,0) = 0.
 dephl(:,1) = dz(:,1)
@@ -263,6 +263,7 @@ use arrays_m
 use cc_mpi
 use const_phys
 use dates_m
+use infile
 use indices_m
 use latlong_m
 use map_m
@@ -304,7 +305,7 @@ real, dimension(ifull) :: dnetadx, dnetady, ddddx, ddddy
 real, dimension(ifull) :: sdiv, imu, imv
 real, dimension(ifull) :: oeu_iwu, oev_isv
 real, dimension(ifull) :: bu, bv, cu, cv
-real, dimension(ifull,ol,4) :: s_store
+real, dimension(ifull,ol,3) :: s_store
 real, dimension(ifull+iextra,ol,3) :: cou
 real, dimension(ifull+iextra,ol) :: cc
 real, dimension(ifull+iextra,ol) :: eou, eov, ccu, ccv
@@ -372,27 +373,28 @@ niv      = 0.            ! new v component of ice velocity
 nfracice = 0.            ! new ice fraction
 ndic     = 0.            ! new ice thickness 
 ndsn     = 0.            ! new ice snow depth 
+cou      = 0.            ! working array
 data_c   = 0.            ! working array
 data_d   = 0.            ! working array
 eou      = 0.            ! working array
 eov      = 0.            ! working array
 
 ! EXPORT WATER AND ICE DATA FROM MLO ------------------------------------------
-call mloexport3d(0,w_t,0,ifull,imax,ol)
-call mloexport3d(1,w_s,0,ifull,imax,ol)
-call mloexport3d(2,w_u,0,ifull,imax,ol)
-call mloexport3d(3,w_v,0,ifull,imax,ol)
-call mloexport("eta",w_e,0,0,ifull,imax)
-call mloexpice("tsurf",i_it(:,1),0,ifull,imax)
-call mloexpice("temp0",i_it(:,2),0,ifull,imax)
-call mloexpice("temp1",i_it(:,3),0,ifull,imax)
-call mloexpice("temp2",i_it(:,4),0,ifull,imax)
-call mloexpice("fracice",nfracice,0,ifull,imax)
-call mloexpice("thick",ndic,0,ifull,imax)
-call mloexpice("snowd",ndsn,0,ifull,imax)
-call mloexpice("store",i_sto,0,ifull,imax)
-call mloexpice("u",i_u,0,ifull,imax)
-call mloexpice("v",i_v,0,ifull,imax)
+call mloexport3d(0,w_t,0)
+call mloexport3d(1,w_s,0)
+call mloexport3d(2,w_u,0)
+call mloexport3d(3,w_v,0)
+call mloexport("eta",w_e,0,0)
+call mloexpice("tsurf",i_it(:,1),0)
+call mloexpice("temp0",i_it(:,2),0)
+call mloexpice("temp1",i_it(:,3),0)
+call mloexpice("temp2",i_it(:,4),0)
+call mloexpice("fracice",nfracice,0)
+call mloexpice("thick",ndic,0)
+call mloexpice("snowd",ndsn,0)
+call mloexpice("store",i_sto,0)
+call mloexpice("u",i_u,0)
+call mloexpice("v",i_v,0)
 where ( wtr(1:ifull,1) )
   fracice(1:ifull) = nfracice(1:ifull)  
   sicedep(1:ifull) = ndic(1:ifull)
@@ -582,6 +584,7 @@ do mspec_mlo = mspeca_mlo,1,-1
   ! (Assume free surface correction is small so that changes in the compression 
   ! effect due to neta can be neglected.  Consequently, the neta dependence is 
   ! separable in the iterative loop)
+  call bounds(ta=nt,tb=ns,corner=.true.)
 
   ! rho(x) = wrtrho + rho_dash(x), where wrtrho is a constant
   
@@ -762,7 +765,6 @@ do mspec_mlo = mspeca_mlo,1,-1
 
   call mlodeps(nuh,nvh,nface,xg,yg,x3d,y3d,z3d,wtr,mlointschf)
   
-  
   do ii = 1,ol
     ! Convert (u,v) to cartesian coordinates (U,V,W)  
     cou(1:ifull,ii,1) = ax(1:ifull)*u_tstar(:,ii) + bx(1:ifull)*v_tstar(:,ii)
@@ -770,37 +772,28 @@ do mspec_mlo = mspeca_mlo,1,-1
     cou(1:ifull,ii,3) = az(1:ifull)*u_tstar(:,ii) + bz(1:ifull)*v_tstar(:,ii)
   end do
   
-
+  
   !$acc data create(xg,yg,nface)
   !$acc update device(xg,yg,nface)
+
+  ! Horizontal advection for U, V, W, T, continuity and S
   
   s_store(1:ifull,1:ol,1) = mps(1:ifull,1:ol)
-  s_store(1:ifull,1:ol,2:4) = cou(1:ifull,1:ol,1:3)
-  
   call mlofill(mps,wtr,mlo_zero)
-  call mlofill(cou(:,:,1:3),wtr,mlo_miss)
-  
-  ! Horizontal advection for U, V, W, T, continuity and S
-  if ( mlo_bs<=1 .or. mlo_bs>2 ) then
-    bs_test = mlo_bs<=2
-    call mlob2ints_bs(sa=mps,sb=cou(:,:,1),sc=cou(:,:,2),sd=cou(:,:,3),nface=nface, &
-                      xg=xg,yg=yg,wtr=wtr,bs_test=bs_test,mlointschf=mlointschf)
-  else
-    bs_test = mlo_bs<=1
-    call mlob2ints_bs(sa=mps,nface=nface,xg=xg,yg=yg,wtr=wtr,bs_test=bs_test,mlointschf=mlointschf)
-    bs_test = mlo_bs<=2
-    call mlob2ints_bs(cou(:,:,1:3),nface,xg,yg,wtr,bs_test,mlointschf)
-  end if
-
+  bs_test = mlo_bs<=1
+  call mlob2ints_bs(sa=mps,nface=nface,xg=xg,yg=yg,wtr=wtr,bs_test=bs_test,mlointschf=mlointschf)
   call mloclean(mps,s_store(:,:,1),wtr,mlo_zero)
-  call mloclean(cou(:,:,1:3),s_store(:,:,2:4),wtr,mlo_miss)
+    
+  s_store(1:ifull,1:ol,1:3) = cou(1:ifull,1:ol,1:3)
+  call mlofill(cou(:,:,1:3),wtr,mlo_miss)
+  bs_test = mlo_bs<=2
+  call mlob2ints_bs(cou(:,:,1:3),nface,xg,yg,wtr,bs_test,mlointschf)
+  call mloclean(cou(:,:,1:3),s_store(:,:,1:3),wtr,mlo_miss)
 
   s_store(1:ifull,1:ol,1) = nt(1:ifull,1:ol)
   s_store(1:ifull,1:ol,2) = ns(1:ifull,1:ol)
-
   call mlofill(nt,wtr,mlo_miss)
-  call mlofill(ns,wtr,mlo_sal)
-  
+  call mlofill(ns,wtr,mlo_sal)  
   if ( mlo_bs<=3 .or. mlo_bs>4 ) then
     bs_test = mlo_bs<=4
     call mlob2ints_bs(sa=nt,sb=ns,nface=nface,xg=xg,yg=yg,wtr=wtr,bs_test=bs_test, &
@@ -811,7 +804,6 @@ do mspec_mlo = mspeca_mlo,1,-1
     bs_test = mlo_bs<=4
     call mlob2ints_bs(sa=ns,nface=nface,xg=xg,yg=yg,wtr=wtr,bs_test=bs_test,mlointschf=mlointschf)
   end if
-  
   call mloclean(nt,s_store(:,:,1),wtr,mlo_miss)
   call mloclean(ns,s_store(:,:,2),wtr,mlo_sal)
   
@@ -832,8 +824,7 @@ do mspec_mlo = mspeca_mlo,1,-1
     ! MJT notes - only advect salinity for salt water
     ns(1:ifull,ii) = max( ns(1:ifull,ii), 0. )
   end do
-  
-  
+
   workdata = nt(1:ifull,:)
   workdata2 = ns(1:ifull,:)
   call mlocheck("horizontal advection",water_temp=workdata,water_sal=workdata2)
@@ -862,6 +853,7 @@ do mspec_mlo = mspeca_mlo,1,-1
 
   ! Approximate normalised density rhobar at t+1 (unstaggered, using T and S at t+1)
   if ( nxtrrho==1 ) then
+    call bounds(ta=nt,tb=ns,corner=.true.)
     ! update normalised density gradients
     call tsjacobi(nt,ns,pice,drhobardxu,drhobardyu,drhobardxv,drhobardyv, &
                   rho_dash,rhou_dash,rhov_dash)
@@ -1289,10 +1281,8 @@ do mspec_mlo = mspeca_mlo,1,-1
   
   ! Normalisation factor for conserving ice flow in and out of gridbox
   call boundsuv(niu,niv,stag=-9)  
-  if ( mloiceadv==0 ) then
-    spnet(1:ifull) = (-min(niu(iwu)*emu(iwu),0.)+max(niu(1:ifull)*emu(1:ifull),0.)     &
-                      -min(niv(isv)*emv(isv),0.)+max(niv(1:ifull)*emv(1:ifull),0.))/ds
-  end if  
+  spnet(1:ifull) = (-min(niu(iwu)*emu(iwu),0.)+max(niu(1:ifull)*emu(1:ifull),0.)     &
+                    -min(niv(isv)*emv(isv),0.)+max(niv(1:ifull)*emv(1:ifull),0.))/ds
 
   ! ADVECT ICE ------------------------------------------------------
   ! use simple upwind scheme
@@ -1519,23 +1509,23 @@ call mlocheck("after diffusion",water_temp=w_t,water_sal=w_s,water_u=w_u,water_v
 
 ! STORE WATER AND ICE DATA IN MLO ------------------------------------------
 do ii = 1,ol
-  call mloimport("temp",w_t(:,ii),ii,0,ifull,imax)
-  call mloimport("sal",w_s(:,ii),ii,0,ifull,imax)
-  call mloimport("u",w_u(:,ii),ii,0,ifull,imax)
-  call mloimport("v",w_v(:,ii),ii,0,ifull,imax)
-  call mloimport("w",w_ocn(:,ii),ii,0,ifull,imax)
+  call mloimport("temp",w_t(:,ii),ii,0)
+  call mloimport("sal",w_s(:,ii),ii,0)
+  call mloimport("u",w_u(:,ii),ii,0)
+  call mloimport("v",w_v(:,ii),ii,0)
+  call mloimport("w",w_ocn(:,ii),ii,0)
 end do    
-call mloimport("eta",neta(1:ifull),0,0,ifull,imax)
-call mloimpice("tsurf",nit(1:ifull,1),0,ifull,imax)
-call mloimpice("temp0",nit(1:ifull,2),0,ifull,imax)
-call mloimpice("temp1",nit(1:ifull,3),0,ifull,imax)
-call mloimpice("temp2",nit(1:ifull,4),0,ifull,imax)
-call mloimpice("fracice",nfracice(1:ifull),0,ifull,imax)
-call mloimpice("thick",ndic(1:ifull),0,ifull,imax)
-call mloimpice("snowd",ndsn(1:ifull),0,ifull,imax)
-call mloimpice("store",nsto(1:ifull),0,ifull,imax)
-call mloimpice("u",niu(1:ifull),0,ifull,imax)
-call mloimpice("v",niv(1:ifull),0,ifull,imax)
+call mloimport("eta",neta(1:ifull),0,0)
+call mloimpice("tsurf",nit(1:ifull,1),0)
+call mloimpice("temp0",nit(1:ifull,2),0)
+call mloimpice("temp1",nit(1:ifull,3),0)
+call mloimpice("temp2",nit(1:ifull,4),0)
+call mloimpice("fracice",nfracice(1:ifull),0)
+call mloimpice("thick",ndic(1:ifull),0)
+call mloimpice("snowd",ndsn(1:ifull),0)
+call mloimpice("store",nsto(1:ifull),0)
+call mloimpice("u",niu(1:ifull),0)
+call mloimpice("v",niv(1:ifull),0)
 where ( wtr(1:ifull,1) )
   fracice = nfracice(1:ifull)
   sicedep = ndic(1:ifull)
@@ -1610,7 +1600,6 @@ end subroutine mlorot
 subroutine tsjacobi(nti,nsi,pice,drhobardxu,drhobardyu,drhobardxv,drhobardyv, &
                     rho_dash,rhou_dash,rhov_dash)
 
-use cc_mpi
 use indices_m
 use map_m, only : emu, emv
 use newmpar_m
@@ -1624,18 +1613,11 @@ real, dimension(ifull,ol), intent(out) :: drhobardxu, drhobardyu, drhobardxv, dr
 real, dimension(ifull,ol), intent(out) :: rhou_dash, rhov_dash, rho_dash
 real, dimension(ifull,ol) :: drhodxu, drhodyu, drhodxv, drhodyv
 real, dimension(ifull+iextra), intent(in) :: pice
-real, dimension(:,:,:), allocatable :: nts_l
+real, dimension(ifull+iextra,ol,2) :: na
 real, dimension(ifull+iextra,ol) :: alpha, beta, lrho_dash, dzdum_rho
 real absu, bbsu, absv, bbsv
 real dnadxu1, dnadxv1, dnadyu1, dnadyv1
 real dnadxu2, dnadxv2, dnadyu2, dnadyv2
-
-allocate( nts_l(ifull+iextra,ol,2) )
-
-nts_l = 0.
-nts_l(1:ifull,:,1) = nti(1:ifull,:)
-nts_l(1:ifull,:,2) = nsi(1:ifull,:)
-call bounds(nts_l,corner=.true.)
 
 ! rho(x) = rho0 + rho_dash(x), where rho0 is a constant equal to wrtrho
 
@@ -1643,13 +1625,13 @@ do ii = 1,ol
   ! neglect neta for calculating density  
   dzdum_rho(1:ifull+iextra,ii) = godsig(1:ifull+iextra,ii)*dd(1:ifull+iextra)
 end do
-call mloexpdensity(lrho_dash,alpha,beta,nts_l(:,:,1),nts_l(:,:,2),dzdum_rho,pice,0,rawrho=.true.)
+call mloexpdensity(lrho_dash,alpha,beta,nti,nsi,dzdum_rho,pice,0,rawrho=.true.)
 
-nts_l(:,:,1) = min(max(271.-wrtemp,nts_l(:,:,1)),373.-wrtemp)
-where ( nts_l(:,:,2)<2. )
-  nts_l(:,:,2) = 0. ! 34.72 PSU with offset
+na(:,:,1) = min(max(271.-wrtemp,nti),373.-wrtemp)
+where ( nsi<2. )
+  na(:,:,2) = 0. ! 34.72 PSU with offset
 elsewhere  
-  nts_l(:,:,2) = min(max(minsal, nts_l(:,:,2)),maxsal)-34.72
+  na(:,:,2) = min(max(minsal, nsi),maxsal)-34.72
 end where  
 
 if ( mlojacobi==0 ) then !off
@@ -1679,21 +1661,21 @@ else
       absv = 0.5*(alpha(iq,ii)+alpha(in(iq),ii))
       bbsv = 0.5*(beta(iq,ii) +beta(in(iq),ii) )
       ! process staggered u locations  
-      dnadxu1=(nts_l(ie(iq),ii,1)-nts_l(iq,ii,1))*emu(iq)/ds
-      dnadyu1=0.25*emu(iq)/ds*(nts_l(in(iq),ii,1)-nts_l(is(iq),ii,1) &
-                              +nts_l(ine(iq),ii,1)-nts_l(ise(iq),ii,1))
+      dnadxu1=(na(ie(iq),ii,1)-na(iq,ii,1))*emu(iq)/ds
+      dnadyu1=0.25*emu(iq)/ds*(na(in(iq),ii,1)-na(is(iq),ii,1) &
+                              +na(ine(iq),ii,1)-na(ise(iq),ii,1))
       ! process staggered v locations
-      dnadyv1=(nts_l(in(iq),ii,1)-nts_l(iq,ii,1))*emv(iq)/ds
-      dnadxv1=0.25*emv(iq)/ds*(nts_l(ie(iq),ii,1)-nts_l(iw(iq),ii,1) &
-                              +nts_l(ien(iq),ii,1)-nts_l(iwn(iq),ii,1))
+      dnadyv1=(na(in(iq),ii,1)-na(iq,ii,1))*emv(iq)/ds
+      dnadxv1=0.25*emv(iq)/ds*(na(ie(iq),ii,1)-na(iw(iq),ii,1) &
+                              +na(ien(iq),ii,1)-na(iwn(iq),ii,1))
       ! process staggered u locations  
-      dnadxu2=(nts_l(ie(iq),ii,2)-nts_l(iq,ii,2))*emu(iq)/ds
-      dnadyu2=0.25*emu(iq)/ds*(nts_l(in(iq),ii,2)-nts_l(is(iq),ii,2) &
-                              +nts_l(ine(iq),ii,2)-nts_l(ise(iq),ii,2))
+      dnadxu2=(na(ie(iq),ii,2)-na(iq,ii,2))*emu(iq)/ds
+      dnadyu2=0.25*emu(iq)/ds*(na(in(iq),ii,2)-na(is(iq),ii,2) &
+                              +na(ine(iq),ii,2)-na(ise(iq),ii,2))
       ! process staggered v locations
-      dnadyv2=(nts_l(in(iq),ii,2)-nts_l(iq,ii,2))*emv(iq)/ds
-      dnadxv2=0.25*emv(iq)/ds*(nts_l(ie(iq),ii,2)-nts_l(iw(iq),ii,2) &
-                              +nts_l(ien(iq),ii,2)-nts_l(iwn(iq),ii,2))
+      dnadyv2=(na(in(iq),ii,2)-na(iq,ii,2))*emv(iq)/ds
+      dnadxv2=0.25*emv(iq)/ds*(na(ie(iq),ii,2)-na(iw(iq),ii,2) &
+                              +na(ien(iq),ii,2)-na(iwn(iq),ii,2))
       ! This relationship neglects compression effects due to neta from the EOS.
       drhodxu(iq,ii) = -absu*dnadxu1 + bbsu*dnadxu2
       drhodxv(iq,ii) = -absv*dnadxv1 + bbsv*dnadxv2
@@ -1727,9 +1709,7 @@ else
     drhobardyv(:,ii) = drhobardyv(:,ii)/gosighv(:,ii)
   end do
 end if
-
-deallocate( nts_l )
-
+  
 return
 end subroutine tsjacobi
 
@@ -1868,7 +1848,7 @@ ntr = size(dumc,2)
 select case( mloiceadv )
   case(0) ! Original 
 
-    !$omp parallel do schedule(static) private(n,iq,dumd,odum,tdum)  
+    !$omp parallel do schedule(static) private(n,iq,dumd,odum,tdum)
     do n = 1,ntr
       do iq = 1,ifull
         dumd=real(dumc(iq,n),8)
@@ -1940,7 +1920,7 @@ select case( mloiceadv )
   
   case(1) ! revised
       
-    !$omp parallel do schedule(static) private(n,iq,dumd,odum)  
+    !$omp parallel do schedule(static) private(n,iq,dumd,odum)      
     do n = 1,ntr
       do iq = 1,ifull
         dumd = real(dumc(iq,n),8)
@@ -1956,11 +1936,7 @@ select case( mloiceadv )
       end do
     end do
     !$omp end parallel do
-    do n = 1,ntr
-      do iq = 1,ifull
-        dumc(iq,n) = dum_out(iq,n)
-      end do
-    end do
+    dumc(1:ifull,1:ntr) = dum_out(1:ifull,1:ntr)
       
   case default
     write(6,*) "ERROR: Unknown option mloiceadv = ",mloiceadv

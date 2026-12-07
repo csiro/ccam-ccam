@@ -473,15 +473,15 @@ if ( abs(nmlo)>=1 .and. abs(nmlo)<=9 ) then
   ocndep(:)       = 0.     ! ocean depth
   ocnheight(:)    = 0.     ! free surface height
   opldep(:)       = 0.     ! ocean partial step depth
-  call mlosave(mlodwn,ocndep,ocnheight,micdwn_l,0,ifull,imax,ol)
-  call mloexpdep("depth_p",opldep,ol,0,ifull,imax)
+  call mlosave(mlodwn,ocndep,ocnheight,micdwn_l,0)
+  call mloexpdep("depth_p",opldep,ol,0)
   ocnheight(:) = min(max(ocnheight(:), -130.), 130.)
   ocndwn(:,3:4) = 0. ! oldutop, oldvtop
   ocndwn(:,5:6) = 0. ! oldubot, oldvbot
-  call mloexport("utop",ocndwn(:,3),0,0,ifull,imax)
-  call mloexport("vtop",ocndwn(:,4),0,0,ifull,imax)
-  call mloexport("ubot",ocndwn(:,5),0,0,ifull,imax)
-  call mloexport("vbot",ocndwn(:,6),0,0,ifull,imax)
+  call mloexport("utop",ocndwn(:,3),0,0)
+  call mloexport("vtop",ocndwn(:,4),0,0)
+  call mloexport("ubot",ocndwn(:,5),0,0)
+  call mloexport("vbot",ocndwn(:,6),0,0)
 end if
 
 
@@ -2463,7 +2463,7 @@ end if
 if ( itype/=-1 ) then  ! these not written to restart file  
   if ( abs(nmlo)>0 .and. abs(nmlo)<=9 .and. save_ocean ) then
     aa = 0.  
-    call mlodiag("mixdepth",aa,0,0,ifull,imax)  
+    call mlodiag("mixdepth",aa,0,0)  
     call histwrt(aa,'mixdepth',idnc,iarch,local,lave)
   end if
 end if
@@ -2941,7 +2941,7 @@ if ( abs(nmlo)>=1 .and. abs(nmlo)<=9 ) then
     call histwrt(mlodwn(:,:,4),"vo",idnc,iarch,local,.true.)
     do k = 1,ol  
       oo(:,k) = 0.  
-      call mloexport("w",oo(:,k),k,0,ifull,imax)
+      call mloexport("w",oo(:,k),k,0)
     end do  
     call histwrt(oo,"wo",idnc,iarch,local,.true.)
     if ( oclosure==1 ) then

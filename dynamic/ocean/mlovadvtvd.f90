@@ -74,7 +74,6 @@ if (its_g>500) then
   write(6,*) "MLOVERT myid,cnum,its_g",myid,cnum,its_g
 end if
 
-
 !$acc data create(its,dtnew,ww,depdum,dzdum,ee)
 !$acc update device(its,dtnew,ww,depdum,dzdum,ee)
 
@@ -98,7 +97,6 @@ call mlotvd(its,dtnew,ww,mm,depdum,dzdum,ee)
 !$omp end sections
 !$omp end parallel
 
-
 ss(1:ifull,:)=max(ss(1:ifull,:),0.)
 tt(1:ifull,:)=max(tt(1:ifull,:),-wrtemp)
 
@@ -111,6 +109,7 @@ subroutine mlotvd(its,dtnew,ww,uu,depdum,dzdum,ee)
 
 use cc_acc, only : async_length
 use newmpar_m
+!use sflux_m, only : wrttemp
 
 implicit none
 
@@ -134,6 +133,7 @@ maxits = maxval(its(1:ifull))
 
 !$acc enter data create(uu,delu,ff) async(async_counter)
 !$acc update device(uu) async(async_counter)
+
 !$acc parallel loop collapse(2) present(delu,uu,dzdum,ee) async(async_counter)
 do ii = 1,ol-1
   do iq = 1,ifull
@@ -160,8 +160,8 @@ do ii = 1,ol-1
     if ( mlontvd==0 ) then ! MC
       cc = max(0.,min(2.*rr, 0.5+0.5*rr,2.)) ! MC
     else
-      cc = max(0.,min(1.,2.*rr),min(2.,rr)) ! superbee          
-    end if    
+      cc = max(0.,min(1.,2.*rr),min(2.,rr)) ! superbee    
+    endif
     fh = ww(iq,ii)*0.5*(uu(iq,ii)+uu(iq,ii+1))             &
       - 0.5*(uu(iq,ii+1)-uu(iq,ii))*ww(iq,ii)**2*dtnew(iq) &
       /max(depdum(iq,ii+1)-depdum(iq,ii),1.E-10)
@@ -171,16 +171,17 @@ do ii = 1,ol-1
   end do
 end do
 !$acc end parallel loop
-!$acc parallel loop collapse(2) present(ff,uu,ww,dtnew,dzdum,ee) async(async_counter)
+!$acc parallel loop collapse(2) present(its,ff,uu,ww,dtnew,dzdum,ee) async(async_counter)
 do ii = 1,ol
   do iq = 1,ifull
     if ( ee(iq,ii)>0.5 ) then 
       uu(iq,ii) = uu(iq,ii) + dtnew(iq)*(uu(iq,ii)*(ww(iq,ii)-ww(iq,ii-1))   &
-                             -ff(iq,ii)+ff(iq,ii-1))/dzdum(iq,ii)  
+                   -ff(iq,ii)+ff(iq,ii-1))/dzdum(iq,ii)  
     end if
   end do  
 end do  
 !$acc end parallel loop
+
 !$acc parallel loop present(delu,uu,dzdum,ee,ff,ww,dtnew,depdum,dzdum,its) &
 !$acc   async(async_counter)
 do iq = 1,ifull
@@ -221,6 +222,7 @@ do iq = 1,ifull
   end do ! i = 1,nits      
 end do
 !$acc end parallel loop
+
 !$acc update self(uu) async(async_counter)
 !$acc exit data delete(uu,delu,ff) async(async_counter)
 

@@ -27,7 +27,7 @@ module vadv
       
 private
 public vadvtvd
-
+      
 contains
 
 subroutine vadvtvd(tarr,uarr,varr,nvadh_inv_pass,nits)
@@ -46,7 +46,7 @@ use sigs_m
 
 implicit none
 
-integer k, n
+integer n,k
 integer, dimension(ifull), intent(in) :: nits
 integer, save :: num = 0
 real, dimension(:,:), intent(inout) :: tarr,uarr,varr
@@ -60,7 +60,6 @@ if ( num==0 ) then
     write(6,*) 'In vadvtvd nvadh_pass ',nint(1./nvadh_inv_pass(idjd))
   end if
 end if
-
 
 !$acc data create(sdot,nvadh_inv_pass,nits,ratha,rathb)
 !$acc update device(sdot,nvadh_inv_pass,nits,ratha,rathb)
@@ -95,7 +94,6 @@ endif
 if ( mspec==1 ) then
   call vadv_work(qg,nvadh_inv_pass,nits)
 end if
-
 !$omp section
 if ( mspec==1 .and. ldr/=0 ) then
   call vadv_work(qlg,nvadh_inv_pass,nits)
@@ -115,49 +113,59 @@ if ( mspec==1 .and. ldr/=0 ) then
   end if  
 end if  
 
+if ( mspec==1 .and. ldr/=0 ) then
+  if ( diag .and. mydiag ) then
+    write (6,"('qout',9f8.2/4x,9f8.2)") (1000.*qg(idjd,k),k=1,kl)
+    write (6,"('qg# ',9f8.2)") diagvals(qg(:,nlv)) 
+    if (  ldr/=0 ) then
+      write (6,"('lout',9f8.2/4x,9f8.2)") (1000.*qlg(idjd,k),k=1,kl)
+      write (6,"('qlg#',9f8.2)") diagvals(qlg(:,nlv)) 
+      write (6,"('fout',9f8.2/4x,9f8.2)") (1000.*qfg(idjd,k),k=1,kl)
+      write (6,"('qfg#',9f8.2)") diagvals(qfg(:,nlv))
+    end if  
+  end if
+end if
+
 !$omp section
-if ( nvmix==6 .or. nvmix==9 ) then
-  call vadv_work(eps,nvadh_inv_pass,nits)
+if ( mspec==1 ) then
+  if ( nvmix==6 .or. nvmix==9 ) then
+    call vadv_work(tke,nvadh_inv_pass,nits)
+  end if      ! if(nvmix==6 .or. nvmix==9 )
 end if
 !$omp section
-if ( nvmix==6 .or. nvmix==9 ) then
-  call vadv_work(tke,nvadh_inv_pass,nits)
-end if  
-    
-if ( diag .and. mydiag ) then
-  write (6,"('qout',9f8.2/4x,9f8.2)") (1000.*qg(idjd,k),k=1,kl)
-  write (6,"('qg# ',9f8.2)") diagvals(qg(:,nlv)) 
-  if (  ldr/=0 ) then
-    write (6,"('lout',9f8.2/4x,9f8.2)") (1000.*qlg(idjd,k),k=1,kl)
-    write (6,"('qlg#',9f8.2)") diagvals(qlg(:,nlv)) 
-    write (6,"('fout',9f8.2/4x,9f8.2)") (1000.*qfg(idjd,k),k=1,kl)
-    write (6,"('qfg#',9f8.2)") diagvals(qfg(:,nlv))
-  end if  
+if ( mspec==1 ) then
+  if ( nvmix==6 .or. nvmix==9 ) then
+    call vadv_work(eps,nvadh_inv_pass,nits)
+  end if      ! if(nvmix==6 .or. nvmix==9 )
 end if
 
 !$omp end sections nowait
 
-if ( ntrac>0 ) then
-  !$omp do schedule(static)
-  do n = 1,ntrac
-    call vadv_work(tr(:,:,n),nvadh_inv_pass,nits)
-  end do  
-  !$omp end do nowait
-end if        ! (nextout>=4)
+if ( mspec==1 ) then
 
-if ( abs(iaero)>=2 .and. nhstest>=0 ) then
-  !$omp do schedule(static)  
-  do n = 1,naero
-    call vadv_work(xtg(:,:,n),nvadh_inv_pass,nits)
-  end do  
-  !$omp end do nowait
-end if   ! abs(iaero)>=2
+  if ( abs(iaero)>=2 .and. nhstest>=0 ) then
+    !$omp do schedule(static)
+    do n = 1,naero 
+      call vadv_work(xtg(:,:,n),nvadh_inv_pass,nits)
+    end do
+    !$omp end do nowait
+  end if   ! abs(iaero)>=2
+
+  if ( ntrac>0 ) then
+    !$omp do schedule(static)
+    do n = 1,ntrac
+      call vadv_work(tr(:,:,n),nvadh_inv_pass,nits)
+    end do
+    !$omp end do nowait
+  end if        ! (nextout>=4)
+
+end if          ! if(mspec==1)
+
 
 !$acc wait
 !$acc end data
 
 !$omp end parallel
-
 
 call END_LOG(vadv_end)
  
@@ -190,6 +198,7 @@ maxits = maxval(nits(1:ifull))
 
 !$acc enter data create(tarr,delt,fluxh) async(async_counter)
 !$acc update device(tarr) async(async_counter)
+
 !$acc parallel loop collapse(2) present(delt,tarr) async(async_counter)
 do k = 1,kl-1
   do iq = 1,ifull
@@ -207,7 +216,7 @@ end do
 !$acc end parallel loop
 !$acc parallel loop collapse(2) present(sdot,delt,tarr,ratha,rathb,nvadh_inv_pass,fluxh) async(async_counter)
 do k = 1,kl-1  ! for fluxh at interior (k + 1/2)  half-levels
-  do iq = 1,ifull
+  do iq = 1,ifull      
     kp = nint(sign(1.,sdot(iq,k+1)))
     kx = k + (1-kp)/2 !  k for sdot +ve,  k+1 for sdot -ve
     rat = delt(iq,k-kp)/(delt(iq,k)+sign(1.e-20,delt(iq,k)))
@@ -215,15 +224,15 @@ do k = 1,kl-1  ! for fluxh at interior (k + 1/2)  half-levels
       phitvd = max(0., min(2.*rat,.5+.5*rat, 2.))    ! 0 for -ve rat
     else
       phitvd = max(0.,min(1.,2.*rat),min(2.,rat)) ! 0 for -ve rat
-    end if    
+    end if
     fluxlo = tarr(iq,kx)
     ! higher order scheme
-    fluxhi = rathb(k)*tarr(iq,k) + ratha(k)*tarr(iq,k+1) - .5*delt(iq,k)*sdot(iq,k+1)*nvadh_inv_pass(iq)
+    fluxhi = rathb(k)*tarr(iq,k) + ratha(k)*tarr(iq,k+1) -  .5*delt(iq,k)*sdot(iq,k+1)*nvadh_inv_pass(iq)
     fluxh(iq,k) = sdot(iq,k+1)*(fluxlo+phitvd*(fluxhi-fluxlo))
   end do
-end do      ! k loop
+end do
 !$acc end parallel loop
-!$acc parallel loop collapse(2) present(fluxh,tarr,sdot,nvadh_inv_pass) async(async_counter)
+!$acc parallel loop collapse(2) present(nits,fluxh,tarr,sdot,nvadh_inv_pass) async(async_counter)
 do k = 1,kl
   do iq = 1,ifull
     tarr(iq,k) = tarr(iq,k) + (fluxh(iq,k-1)-fluxh(iq,k) &
@@ -231,6 +240,7 @@ do k = 1,kl
   end do
 end do
 !$acc end parallel loop
+
 !$acc parallel loop present(delt,tarr,fluxh,sdot,ratha,rathb,nvadh_inv_pass,nits) &
 !$acc   async(async_counter)
 do iq = 1,ifull
@@ -264,6 +274,7 @@ do iq = 1,ifull
   end do ! i=1,nits
 end do
 !$acc end parallel loop
+
 !$acc update self(tarr) async(async_counter)
 !$acc exit data delete(tarr,delt,fluxh) async(async_counter)
 

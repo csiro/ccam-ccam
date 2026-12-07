@@ -52,17 +52,17 @@ u=0.
 v=0.
 tt=0.
 ss=0.
-call mloexport3d(0,tt,0,ifull,imax,ol)
-call mloexport3d(1,ss,0,ifull,imax,ol)
-call mloexport3d(2,u,0,ifull,imax,ol)
-call mloexport3d(3,v,0,ifull,imax,ol)
+call mloexport3d(0,tt,0)
+call mloexport3d(1,ss,0)
+call mloexport3d(2,u,0)
+call mloexport3d(3,v,0)
 
 call mlodiffusion_work(u,v,tt,ss)
 
-call mloimport3d(0,tt,0,ifull,imax,ol)
-call mloimport3d(1,ss,0,ifull,imax,ol)
-call mloimport3d(2,u,0,ifull,imax,ol)
-call mloimport3d(3,v,0,ifull,imax,ol)
+call mloimport3d(0,tt,0)
+call mloimport3d(1,ss,0)
+call mloimport3d(2,u,0)
+call mloimport3d(3,v,0)
 
 return
 end subroutine mlodiffusion
@@ -85,15 +85,13 @@ use vecsuv_m
 
 implicit none
 
-integer iq, k, its
+integer iq, k
 real, dimension(ifull+iextra,ol,3) :: duma
-real, dimension(:,:,:), allocatable :: duma_save
 real, dimension(ifull+iextra,ol) :: ttl, ssl
 real, dimension(ifull+iextra,ol) :: uau,uav
-real, dimension(ifull+iextra,ol) :: xfact, yfact, dep
+real, dimension(ifull+iextra,ol) :: xfact,yfact,dep
 real, dimension(ifull+iextra,ol) :: w_o
 real, dimension(ifull+iextra,ol+1) :: t_kh
-real, dimension(ifull,ol) :: ttl_save, ssl_save
 real, dimension(ifull,ol), intent(inout) :: u,v,tt,ss
 real, dimension(ifull,ol) :: workdata2
 real, dimension(ifull) :: dwdx, dwdy
@@ -122,7 +120,7 @@ if ( mlodiff>=0 .and. mlodiff<=9 ) then
   ! Laplacian only (redefine ocnsmag)
   hdif = dt*(ocnsmag/pi)**2
 else if ( mlodiff>=10 .and. mlodiff<=19 ) then
-  ! Biharmonic
+  ! Biharmonic and Laplacian
   hdif = sqrt(0.125)*ocnsmag/pi
 else
   write(6,*) "ERROR: Unknown option mlodiff = ",mlodiff
@@ -131,10 +129,11 @@ end if
 
 emi(1:ifull) = 1./em(1:ifull)
 
-! calculate shear for EMA
+! calculate shear
+call mlo_uvshear(dt)
 w_o = 0.
 do k = 1,ol
-  call mloexport("w",w_o(:,k),k,0,ifull,imax)
+  call mloexport("w",w_o(:,k),k,0)
 end do
 call bounds(w_o)
 do k = 2,ol-1
@@ -144,8 +143,8 @@ do k = 2,ol-1
     dwdy(iq) = 0.5*((w_o(in(iq),k)-w_o(iq,k))*emv(iq)*eev(iq,k) &
                    +(w_o(iq,k)-w_o(is(iq),k))*emv(isv(iq))*eev(isv(iq),k))/ds
   end do  
-  call mloimport("dwdx",dwdx,k,0,ifull,imax)  
-  call mloimport("dwdy",dwdy,k,0,ifull,imax)  
+  call mloimport("dwdx",dwdx,k,0)  
+  call mloimport("dwdy",dwdy,k,0)  
 end do
 
 ! calculate diffusion following Smagorinsky
@@ -180,6 +179,7 @@ end if
 call boundsuv(xfact,yfact,stag=-9)
 
 
+! perform diffusion
 if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
   ! UX, VX, WX
   ! Laplacian diffusion terms (closure #1)
@@ -190,6 +190,7 @@ if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
       duma(iq,k,3) = ( az(iq)*u(iq,k) + bz(iq)*v(iq,k) )*ee(iq,k)
     end do
   end do
+  call bounds(duma(:,:,1:3))
 end if
 if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
   ! potential temperature and salinity
@@ -200,135 +201,37 @@ if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
   where( workdata2(1:ifull,:)<2. )
     ssl(1:ifull,:) = 0.
   end where
+  call bounds(ta=ttl,tb=ssl)
 end if
 
 
-! perform diffusion
-
 if ( mlodiff>=10 .and. mlodiff<20 ) then
-  !Biharmonic version ---------------------------------------------------------
-    
-  allocate( duma_save(ifull,ol,3) )
+  !Biharmonic version
 
-  if ( mlodiff==10 .or. mlodiff==12 ) then
-    duma_save(1:ifull,:,1:3) = duma(1:ifull,:,1:3)  
+  if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
+    call mlodiffcalc(duma(:,:,1),xfact,yfact,emi,ee,hdif)
+    call mlodiffcalc(duma(:,:,2),xfact,yfact,emi,ee,hdif)
+    call mlodiffcalc(duma(:,:,3),xfact,yfact,emi,ee,hdif)
   end if
-  if ( mlodiff==10 .or. mlodiff==11 ) then
-    ttl_save(1:ifull,:) = ttl(1:ifull,:)
-    ssl_save(1:ifull,:) = ssl(1:ifull,:)
+  if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
+    call mlodiffcalc(ttl,xfact,yfact,emi,ee,hdif)
+    call mlodiffcalc(ssl,xfact,yfact,emi,ee,hdif)
   end if
-  
-  do its = 1,mlodiff_numits
-
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call bounds(duma(:,:,1:3))
-    end if
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call bounds(ta=ttl,tb=ssl)
-    end if
-    
-    !$omp parallel
-    !$omp sections
-    
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc1(duma(:,:,1),xfact,yfact,emi,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc1(duma(:,:,2),xfact,yfact,emi,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc1(duma(:,:,3),xfact,yfact,emi,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call mlodiffcalc1(ttl,xfact,yfact,emi,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call mlodiffcalc1(ssl,xfact,yfact,emi,hdif)
-    end if
-    
-    !$omp end sections
-    !$omp end parallel
-
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call bounds(duma(:,:,1:3))
-    end if
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call bounds(ta=ttl,tb=ssl)
-    end if
-    
-    !$omp parallel
-    !$omp sections
-    
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc2(duma(:,:,1),duma_save(:,:,1),xfact,yfact,emi,ee,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc2(duma(:,:,2),duma_save(:,:,2),xfact,yfact,emi,ee,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==12 ) then
-      call mlodiffcalc2(duma(:,:,3),duma_save(:,:,3),xfact,yfact,emi,ee,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call mlodiffcalc2(ttl,ttl_save,xfact,yfact,emi,ee,hdif)
-    end if
-    !$omp section
-    if ( mlodiff==10 .or. mlodiff==11 ) then
-      call mlodiffcalc2(ssl,ssl_save,xfact,yfact,emi,ee,hdif)
-    end if
-    
-    !$omp end sections
-    !$omp end parallel
-    
-  end do  
-  
-  deallocate( duma_save )
 
 else if ( mlodiff>=0 .and. mlodiff<10 ) then
-  ! Laplacian version ---------------------------------------------------------
-
-  if ( mlodiff==0 .or. mlodiff==2 ) then
-    call bounds(duma(:,:,1:3))
-  end if
-  if ( mlodiff==0 .or. mlodiff==1 ) then
-    call bounds(ta=ttl,tb=ssl)
-  end if
-  
-  !$omp parallel
-  !$omp sections
-  
-  !$omp section
-  if ( mlodiff==0 .or. mlodiff==2 ) then
+  ! Laplacian version
+    
+  if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
     call mlodifflap(duma(:,:,1),xfact,yfact,emi,ee,hdif)
-  end if
-  !$omp section
-  if ( mlodiff==0 .or. mlodiff==2 ) then
     call mlodifflap(duma(:,:,2),xfact,yfact,emi,ee,hdif)
-  end if
-  !$omp section
-  if ( mlodiff==0 .or. mlodiff==2 ) then
     call mlodifflap(duma(:,:,3),xfact,yfact,emi,ee,hdif)
   end if
-  !$omp section
-  if ( mlodiff==0 .or. mlodiff==1 ) then
+  if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
     call mlodifflap(ttl,xfact,yfact,emi,ee,hdif)
-  end if
-  !$omp section
-  if ( mlodiff==0 .or. mlodiff==1 ) then
     call mlodifflap(ssl,xfact,yfact,emi,ee,hdif)
   end if
 
-  !$omp end sections
-  !$omp end parallel
-  
+
 else  
   write(6,*) "ERROR: Unknown mlodiff option mlodiff=",mlodiff
   call ccmpi_abort(-1)
@@ -343,7 +246,6 @@ if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
     end do
   end do
 end if
-
 if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
   do k = 1,ol
     do iq = 1,ifull
@@ -362,49 +264,7 @@ return
 end subroutine mlodiffusion_work
 
 !------------------------------------------------------------------------------
-subroutine mlodiffcalc1(work,xfact,yfact,emi,hdif)
-
-use cc_mpi, only : bounds, ccmpi_abort
-use indices_m
-use newmpar_m
-use sflux_m
-
-implicit none
-
-integer k, iq
-real, dimension(ifull+iextra,ol), intent(in) :: xfact, yfact
-real, dimension(ifull), intent(in) :: emi
-real, dimension(:,:), intent(inout) :: work
-real, dimension(ifull) :: ans
-real, intent(in) :: hdif
-real base, xfact_iwu, yfact_isv
-
-! Bi-Harmonic diffusion.  iterative version.
-
-! Estimate Laplacian at t+1
-
-do k = 1,ol
-  do iq = 1,ifull  
-    xfact_iwu = xfact(iwu(iq),k)
-    yfact_isv = yfact(isv(iq),k)
-    base = hdif*xfact(iq,k) + hdif*xfact_iwu &
-         + hdif*yfact(iq,k) + hdif*yfact_isv
-    ans(iq) = ( -base*work(iq,k) +                    &
-                 hdif*xfact(iq,k)*work(ie(iq),k) +    &
-                 hdif*xfact_iwu*work(iw(iq),k) +      &
-                 hdif*yfact(iq,k)*work(in(iq),k) +    &
-                 hdif*yfact_isv*work(is(iq),k) )      &
-              / sqrt(emi(iq))
-  end do   
-  do iq = 1,ifull
-    work(iq,k) = ans(iq)
-  end do
-end do  
-
-return
-end subroutine mlodiffcalc1
-
-subroutine mlodiffcalc2(work,work_save,xfact,yfact,emi,ee,hdif)
+subroutine mlodiffcalc(work,xfact,yfact,emi,ee,hdif)
 
 use cc_mpi, only : bounds, ccmpi_abort
 use indices_m
@@ -414,44 +274,71 @@ use sflux_m
 
 implicit none
 
-integer k, iq
+integer k, iq, its
 real, dimension(ifull+iextra,ol), intent(in) :: xfact, yfact
 real, dimension(ifull), intent(in) :: emi
 real, dimension(:,:), intent(inout) :: work
 real, dimension(:,:), intent(in) :: ee
-real, dimension(ifull) :: ans
-real, dimension(:,:), intent(in) :: work_save
+real, dimension(ifull+iextra,ol) :: ans
+real, dimension(ifull) :: ansl
+real, dimension(ifull,ol) :: work_save
 real, intent(in) :: hdif
 real base, xfact_iwu, yfact_isv
 
 ! Bi-Harmonic diffusion.  iterative version.
 
-! Estimate Laplacian^2 (= Grad^4) at t+1
+ans = 0. 
+work_save(1:ifull,1:ol) = work(1:ifull,1:ol)
 
-do k = 1,ol
-  do iq = 1,ifull  
-    xfact_iwu = xfact(iwu(iq),k)
-    yfact_isv = yfact(isv(iq),k)
-    base = hdif*xfact(iq,k) + hdif*xfact_iwu &
-         + hdif*yfact(iq,k) + hdif*yfact_isv
-    ans(iq) = work_save(iq,k) - dt*(                     &
-                -base*work(iq,k) +                       &
-                hdif*xfact(iq,k)*work(ie(iq),k) +        &
-                hdif*xfact_iwu*work(iw(iq),k) +          &
-                hdif*yfact(iq,k)*work(in(iq),k) +        &
-                hdif*yfact_isv*work(is(iq),k) ) / sqrt(emi(iq))
+do its = 1,mlodiff_numits
+  
+  if ( its>1 ) then
+    call bounds(work)
+  end if
+
+  ! Estimate Laplacian at t+1
+  do k = 1,ol
+    do iq = 1,ifull  
+      xfact_iwu = xfact(iwu(iq),k)
+      yfact_isv = yfact(isv(iq),k)
+      base = hdif*xfact(iq,k) + hdif*xfact_iwu &
+           + hdif*yfact(iq,k) + hdif*yfact_isv
+      ans(iq,k) = ( -base*work(iq,k) +                    &
+                     hdif*xfact(iq,k)*work(ie(iq),k) +    &
+                     hdif*xfact_iwu*work(iw(iq),k) +      &
+                     hdif*yfact(iq,k)*work(in(iq),k) +    &
+                     hdif*yfact_isv*work(is(iq),k) )      &
+                  / sqrt(emi(iq))
+    end do   
   end do
-  do iq = 1,ifull
-    if ( ee(iq,k)>0.5 ) then
-      work(iq,k) = work_save(iq,k)
-    else
-      work(iq,k) = ans(iq)
-    end if
-  end do
-end do  
+
+  call bounds(ans)
+
+  ! Estimate Laplacian^2 (= Grad^4) at t+1
+  do k = 1,ol
+    do iq = 1,ifull  
+      xfact_iwu = xfact(iwu(iq),k)
+      yfact_isv = yfact(isv(iq),k)
+      base = hdif*xfact(iq,k) + hdif*xfact_iwu &
+           + hdif*yfact(iq,k) + hdif*yfact_isv
+      work(iq,k) = work_save(iq,k) - dt*(                   &
+                    -base*ans(iq,k) +                       &
+                    hdif*xfact(iq,k)*ans(ie(iq),k) +        &
+                    hdif*xfact_iwu*ans(iw(iq),k) +          &
+                    hdif*yfact(iq,k)*ans(in(iq),k) +        &
+                    hdif*yfact_isv*ans(is(iq),k) ) / sqrt(emi(iq))
+    end do    
+    do iq = 1,ifull
+      if ( ee(iq,k)>0.5 ) then
+        work(iq,k) = work_save(iq,k)
+      end if
+    end do
+  end do  
+    
+end do ! its
 
 return
-end subroutine mlodiffcalc2
+end subroutine mlodiffcalc
 
 subroutine mlodifflap(work,xfact,yfact,emi,ee,ldif)
 
@@ -466,7 +353,7 @@ real, dimension(ifull+iextra,ol), intent(in) :: xfact, yfact
 real, dimension(ifull), intent(in) :: emi
 real, dimension(:,:), intent(inout) :: work
 real, dimension(:,:), intent(in) :: ee
-real, dimension(ifull) :: ans
+real, dimension(ifull) :: ansl
 real, intent(in) :: ldif
 real base, xfact_iwu, yfact_isv
 
@@ -478,20 +365,20 @@ do k = 1,ol
     yfact_isv = yfact(isv(iq),k)
     base = emi(iq)+ldif*xfact(iq,k)**2+ldif*xfact_iwu**2  &
                   +ldif*yfact(iq,k)**2+ldif*yfact_isv**2
-    ans(iq) = ( emi(iq)*work(iq,k) +                     &
-                ldif*xfact(iq,k)**2*work(ie(iq),k) +     &
-                ldif*xfact_iwu**2*work(iw(iq),k) +       &
-                ldif*yfact(iq,k)**2*work(in(iq),k) +     &
-                ldif*yfact_isv**2*work(is(iq),k) )       &
-              / base
+    ansl(iq) = ( emi(iq)*work(iq,k) +                     &
+                 ldif*xfact(iq,k)**2*work(ie(iq),k) +     &
+                 ldif*xfact_iwu**2*work(iw(iq),k) +       &
+                 ldif*yfact(iq,k)**2*work(in(iq),k) +     &
+                 ldif*yfact_isv**2*work(is(iq),k) )       &
+               / base
   end do
   do iq = 1,ifull
     if ( ee(iq,k)>0.5 ) then
-      work(iq,k) = ans(iq)
+      work(iq,k) = ansl(iq)
     end if
   end do
 end do  
-
+    
 return
 end subroutine mlodifflap
 

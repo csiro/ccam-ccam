@@ -1,6 +1,6 @@
 ! Conformal Cubic Atmospheric Model
     
-! Copyright 2015-2026 Commonwealth Scientific Industrial Research Organisation (CSIRO)
+! Copyright 2015-2025 Commonwealth Scientific Industrial Research Organisation (CSIRO)
     
 ! This file is part of the Conformal Cubic Atmospheric Model (CCAM)
 !
@@ -66,7 +66,7 @@ end if
 
 return
 end subroutine turbmix_arrays_init
-    
+
 subroutine turbmix_init
 
 use arrays_m                        ! Atmosphere dyamics prognostic arrays
@@ -79,9 +79,13 @@ use newmpar_m                       ! Grid parameters
 use nharrs_m                        ! Non-hydrostatic atmosphere arrays
 use parm_m                          ! Model configuration
 use sigs_m                          ! Atmosphere sigma levels
+use tkeeps                          ! TKE-EPS boundary layer
 use vertmix_m                       ! Local RI boundary layer
 
 implicit none
+
+integer k
+real, dimension(kl) :: sigkap
 
 select case ( interp_nvmix(nvmix) )
   case("localRI")
@@ -103,7 +107,7 @@ select case ( interp_nvmix(nvmix) )
     end if  
     
   case("TKE-EPS")  
-    ! do nothing
+    ! do nothing  
 
   case default
     write(6,*) "ERROR: Unknown turbulent mixing option"
@@ -124,6 +128,7 @@ use extraout_m                      ! Additional diagnostics
 use kuocom_m                        ! JLM convection
 use liqwpar_m                       ! Cloud water mixing ratios
 use map_m                           ! Grid map arrays
+use mlo_ctrl                        ! Ocean physics control layer
 use morepbl_m                       ! Additional boundary layer diagnostics
 use newmpar_m                       ! Grid parameters
 use nharrs_m                        ! Non-hydrostatic atmosphere arrays
@@ -135,6 +140,8 @@ use savuvt_m                        ! Saved dynamic arrays
 use screen_m                        ! Screen level diagnostics
 use sigs_m                          ! Atmosphere sigma levels
 use soil_m, only : land             ! Soil and surface data
+use soilsnow_m, only : fracice      ! Soil, snow and surface data
+use tkeeps                          ! TKE-EPS boundary layer
 use trimmix_m                       ! Tridiagonal solver for turbulent mixing
 use work2_m                         ! Diagnostic arrays
 use vertmix_m                       ! Local RI boundary layer
@@ -145,18 +152,107 @@ integer is, ie, tile, k, iq
 integer idjd_t
 real, dimension(imax,kl) :: lt, lqg, lqfg, lqlg, lni
 real, dimension(imax,kl) :: lu, lv, lstratcloud
-real, dimension(imax,kl) :: lsavu, lsavv
+real, dimension(imax,kl) :: lsavu, lsavv, ltke, leps, lshear
+real, dimension(imax,kl) :: lthetal_ema, lqv_ema, lql_ema, lqf_ema, lcf_ema
+real, dimension(imax,kl) :: ltke_ema
 real, dimension(imax,kl) :: lrkmsave, lrkhsave
+real, dimension(imax,kl) :: lat, lct, lqtr
+real, dimension(ifull) :: uadj, vadj
+real, dimension(imax) :: lou, lov, liu, liv, lrho
 real tmnht, dzz, gt, rlogs1, rlogs2, rlogh1, rlog12, rong
 logical mydiag_t
 
-select case ( interp_nvmix(nvmix) )
-  case("TKE-EPS")  
+if ( nmlo/=0 .and. nvmix/=9 ) then
+  do tile = 1,ntiles
+    is = (tile-1)*imax + 1
+    ie = tile*imax
+    lou = 0.
+    lov = 0.
+    liu = 0.
+    liv = 0.
+    call mloexport("u",lou,1,0,water_g(tile),depth_g(tile))
+    call mloexport("v",lov,1,0,water_g(tile),depth_g(tile))
+    call mloexpice("u",liu,0,ice_g(tile),depth_g(tile))
+    call mloexpice("v",liv,0,ice_g(tile),depth_g(tile))
+    uadj(is:ie) = (1.-fracice(is:ie))*lou + fracice(is:ie)*liu
+    vadj(is:ie) = (1.-fracice(is:ie))*lov + fracice(is:ie)*liv
+  end do
+else
+  do tile = 1,ntiles
+    is = (tile-1)*imax + 1
+    ie = tile*imax
+    uadj(is:ie) = 0.
+    vadj(is:ie) = 0.
+  end do
+end if
+
+select case(nvmix)
+case(6,9)  
     ! k-e + MF closure scheme
-    call tkeeps_work      
     
-  case("localRI")
+    !$omp do schedule(static) private(is,ie,idjd_t,mydiag_t)  &
+    !$omp private(lt,lqg,lqfg,lqlg,lni,lstratcloud,ltke,leps) &
+    !$omp private(lshear,k,lu,lv,rkmsave,rkhsave,lrho)
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+
+      idjd_t = mod(idjd-1,imax)+1
+      mydiag_t = ((idjd-1)/imax==tile-1).and.mydiag
+  
+      lt = t(is:ie,:)
+      lqg = qg(is:ie,:)
+      lqfg = qfg(is:ie,:)
+      lqlg = qlg(is:ie,:)
+      lni = ni(is:ie,:)
+      lstratcloud = stratcloud(is:ie,:)
+      ltke   = tke(is:ie,:)
+      leps   = eps(is:ie,:)
+      lshear = shear(is:ie,:)
+      ! Adjustment for moving ocean surface
+      do k = 1,kl
+        lu(:,k) = u(is:ie,k) - uadj(is:ie)
+        lv(:,k) = v(is:ie,k) - vadj(is:ie)
+      end do  
+    
+      call tkeeps_work(lt,em(is:ie),tss(is:ie),eg(is:ie),fg(is:ie),ps(is:ie),lqg,lqfg,lqlg,   &
+                       lni,lstratcloud,cduv(is:ie),lu,lv,pblh(is:ie),ustar(is:ie),ltke,leps,  &
+                       lshear,land(is:ie),lrkmsave,lrkhsave,f(is:ie),imax,kl,tile)      
+                       
+      t(is:ie,:)          = lt
+      qg(is:ie,:)         = lqg
+      qfg(is:ie,:)        = lqfg
+      qlg(is:ie,:)        = lqlg
+      ni(is:ie,:)         = lni
+      stratcloud(is:ie,:) = lstratcloud
+      tke(is:ie,:)        = ltke
+      eps(is:ie,:)        = leps
+      do k = 1,kl  
+        u(is:ie,k) = lu(:,k) + uadj(is:ie)
+        v(is:ie,k) = lv(:,k) + vadj(is:ie)
+      end do  
+      rkmsave(is:ie,:)    = lrkmsave
+      rkhsave(is:ie,:)    = lrkhsave  
+      lrho(1:imax) = ps(is:ie)/(rdry*tss(is:ie))
+      taux(is:ie) = lrho(1:imax)*cduv(is:ie)*(u(is:ie,1)-uadj(is:ie))
+      tauy(is:ie) = lrho(1:imax)*cduv(is:ie)*(v(is:ie,1)-vadj(is:ie))
+
+    end do ! tile = 1,ntiles
+    !$omp end do nowait
+
+    if ( nmlo/=0 .and. nvmix==9 ) then
+      !$omp do schedule(static) private(is,ie)  
+      do tile = 1,ntiles
+        is = (tile-1)*imax + 1
+        ie = tile*imax
+        call mlosurf("sst",tss(is:ie),0,water_g(tile),ice_g(tile),depth_g(tile))
+      end do
+      !$omp end do nowait
+    end if
+    
+  case default  
     ! JLM's local Ri scheme
+    
     !$omp do schedule(static) private(is,ie,k)                &
     !$omp private(lt,lqg,lqfg,lqlg,lni)                       &
     !$omp private(lstratcloud,lu,lv,lsavu,lsavv)              &
@@ -164,23 +260,31 @@ select case ( interp_nvmix(nvmix) )
     do tile = 1,ntiles
       is = (tile-1)*imax + 1
       ie = tile*imax
+
       idjd_t = mod(idjd-1,imax)+1
       mydiag_t = ((idjd-1)/imax==tile-1).and.mydiag
+  
       lt = t(is:ie,:)
       lqg = qg(is:ie,:)
       lqfg = qfg(is:ie,:)
       lqlg = qlg(is:ie,:)
       lni = ni(is:ie,:)
       lstratcloud = stratcloud(is:ie,:)
-      lu = u(is:ie,:)
-      lv = v(is:ie,:)
-      lsavu = savu(is:ie,:)
-      lsavv = savv(is:ie,:)
+      ! Adjustment for moving ocean surface
+      do k = 1,kl
+        lu(:,k) = u(is:ie,k) - uadj(is:ie)
+        lv(:,k) = v(is:ie,k) - vadj(is:ie)
+        lsavu(:,k) = savu(is:ie,k) - uadj(is:ie)
+        lsavv(:,k) = savv(is:ie,k) - vadj(is:ie)
+      end do  
+    
       call vertmix(lt,tss(is:ie),eg(is:ie),fg(is:ie),kbsav(is:ie),ktsav(is:ie),convpsav(is:ie),  &
                    ps(is:ie),lqg,lqfg,lqlg,lni,lstratcloud,                                      &
                    condc(is:ie),cduv(is:ie),lu,lv,pblh(is:ie),lsavu,lsavv,land(is:ie),           &
                    tscrn(is:ie),qgscrn(is:ie),ustar(is:ie),f(is:ie),condx(is:ie),zs(is:ie),      &
-                   lrkmsave,lrkhsave,idjd_t,mydiag_t)
+                   lrkmsave,lrkhsave,                                                            &
+                   idjd_t,mydiag_t)
+                        
       t(is:ie,:)          = lt
       qg(is:ie,:)         = lqg
       qfg(is:ie,:)        = lqfg
@@ -189,8 +293,11 @@ select case ( interp_nvmix(nvmix) )
       stratcloud(is:ie,:) = lstratcloud
       rkmsave(is:ie,:)    = lrkmsave
       rkhsave(is:ie,:)    = lrkhsave  
-      u(is:ie,:)          = lu
-      v(is:ie,:)          = lv
+      do k = 1,kl  
+        u(is:ie,k) = lu(:,k) + uadj(is:ie)
+        v(is:ie,k) = lv(:,k) + vadj(is:ie)
+      end do  
+
     end do ! tile = 1,ntiles
     !$omp end do nowait
 
@@ -223,304 +330,103 @@ end select
 return
 end function interp_nvmix  
 
+subroutine tkeeps_work(t,em,tss,eg,fg,ps,qg,qfg,qlg,ni,stratcloud,  &
+                       cduv,u,v,pblh,ustar,tke,eps,shear,land,      &
+                       rkmsave,rkhsave,f,imax,kl,tile)
 
-subroutine tkeeps_work
-
-use arrays_m                        ! Atmosphere dyamics prognostic arrays
-use cfrac_m                         ! Cloud fraction
-use const_phys                      ! Physical constants
-use extraout_m                      ! Additional diagnostics
-use liqwpar_m                       ! Cloud water mixing ratios
-use map_m                           ! Grid map arrays
-use mlo_ctrl                        ! Ocean physics control layer
-use morepbl_m                       ! Additional boundary layer diagnostics
-use newmpar_m                       ! Grid parameters
+use const_phys                   ! Physical constants
 use parm_m, only : ds, nlocal, dt, cqmix, nvmix
-                                    ! Model configuration
-use pbl_m                           ! Boundary layer arrays
-use sigs_m                          ! Atmosphere sigma levels
-use soil_m, only : land             ! Soil and surface data
-use soilsnow_m                      ! Soil, snow and surface data
+                                 ! Model configuration
+use sigs_m                       ! Atmosphere sigma levels
+use tkeeps, only : tkemix        ! TKE-EPS boundary layer
 
 implicit none
 
+integer, intent(in) :: imax, kl, tile
 integer k, nlocal_mode
-real rong
-real, dimension(kl) :: sigkap, delh
-integer tile, js, je
-integer, dimension(imax) :: ibot
-real, dimension(imax,kl) :: zh, zg
+real, dimension(imax,kl), intent(inout) :: t, qg, qfg, qlg, ni
+real, dimension(imax,kl), intent(inout) :: stratcloud, u, v
+real, dimension(imax,kl), intent(inout) :: tke, eps
+real, dimension(imax,kl), intent(in) :: shear
+real, dimension(imax,kl), intent(out) :: rkmsave, rkhsave
+real, dimension(imax,kl) :: zh
+real, dimension(imax,kl) :: rhs, zg
 real, dimension(imax,kl) :: rkm
-real, dimension(imax,kl) :: lqg, lqfg, lqlg, lstratcloud, lni
-real, dimension(imax,kl) :: ltke, leps, lshear, lu, lv
-real, dimension(imax,kl) :: rhs
+real, dimension(imax), intent(inout) :: pblh, ustar, eg, fg
+real, dimension(imax), intent(in) :: em, tss, ps, f
+real, dimension(imax), intent(in) :: cduv
 real, dimension(imax) :: rhos, dx
-real, dimension(imax) :: lrho
-real, dimension(imax,ol) :: w_t, w_s, w_u, w_v
-real, dimension(imax,ol) :: w_tke, w_eps
-real, dimension(imax,ol) :: dwdx_o, dwdy_o
-real, dimension(imax,ol) :: deptho_depth
-real, dimension(imax,ol+1) :: deptho_depth_hl
-real, dimension(imax,ol) :: deptho_dz
-real, dimension(imax,2:ol) :: deptho_dz_hl
-real, dimension(imax,ol) :: rad_o
-real, dimension(imax) :: w_e, d_zcr, deptho_max, rbot
-real, dimension(imax) :: ubot_o, vbot_o, utop_o, vtop_o
-real, dimension(imax) :: cd_water, cdh_water, cdbot_water
-real, dimension(imax) :: wt0_o, wt0rad_o, wt0melt_o, wt0eg_o, wt0fb_o
-real, dimension(imax) :: ws0_o, ws0subsurf_o
-real, dimension(imax) :: wu0_o, wv0_o, zo_o
-real, dimension(imax) :: i_u, i_v
-real, dimension(imax) :: icefg_a, imass, cd_ice, cdbot_ice
+real, dimension(kl) :: sigkap, delh
+real rong
+logical, dimension(imax), intent(in) :: land
 
-!$omp do schedule(static) private(js,je,k,rong,delh,sigkap,nlocal_mode,dx,zg,zh) &
-!$omp   private(rhos,lqg,lqfg,lqlg,lni,lstratcloud,ltke,leps,lshear,lu,lv,rhs)   &
-!$omp   private(w_e,deptho_max,d_zcr,deptho_depth,deptho_depth_hl,deptho_dz_hl)  &
-!$omp   private(w_t,w_s,w_u,w_v,dwdx_o,dwdy_o,ibot,ubot_o,vbot_o,utop_o,vtop_o)  &
-!$omp   private(cd_water,cdh_water,cdbot_water,wt0_o,wt0rad_o,wt0melt_o,wt0eg_o) &
-!$omp   private(wt0fb_o,ws0_o,ws0subsurf_o,wu0_o,wv0_o,zo_o,rad_o,w_tke,w_eps)   &
-!$omp   private(i_u,i_v,icefg_a,imass,cd_ice,cdbot_ice,rbot,lrho)
-do tile = 1,ntiles
-  js = (tile-1)*imax + 1
-  je = tile*imax
 
-  ! Set-up potential temperature transforms
-  rong = rdry/grav
-  do k = 1,kl
-    delh(k)   = -rong*dsig(k)/sig(k)  ! sign of delh defined so always +ve
-    sigkap(k) = sig(k)**(-rdry/cp)
-  end do      ! k loop
+! estimate grid spacing for scale aware MF
+dx(:) = ds/em(:)
 
-  ! Evaluate EDMF scheme
-  select case(nvmix)
-    case(6)  
-      select case(nlocal)
-        case(0) ! atm only, no counter gradient
-          nlocal_mode = 1
-        case(7) ! atm only, mass-flux counter gradient
-          nlocal_mode = 0
-        case default
-          write(6,*) "ERROR: Invalid nlocal = ",nlocal
-          stop -1
-      end select
-    case(9)
-      select case(nlocal)
-        case(0) ! coupled atm-ocn, no counter gradient
-          nlocal_mode = 3
-        case(7) ! coupled atm-ocn, mass-flux counter gradient
-          nlocal_mode = 2
-        case default
-          write(6,*) "ERROR: Invalid nlocal = ",nlocal
-          stop -1
-      end select
-  end select
-  
-  ! estimate grid spacing for scale aware MF
-  dx(:) = ds/em(js:je)
-     
-  ! note ksc/=0 options are clobbered when nvmix=6 or nvmix=9
-  ! However, nvmix=6 or nvmix=9 supports its own shallow
-  ! convection options with nlocal=7
+! Set-up potential temperature transforms
+rong = rdry/grav
+do k = 1,kl
+  delh(k)   = -rong*dsig(k)/sig(k)  ! sign of delh defined so always +ve
+  sigkap(k) = sig(k)**(-rdry/cp)
+end do      ! k loop
+      
+! note ksc/=0 options are clobbered when nvmix=6 or nvmix=9
+! However, nvmix=6 or nvmix=9 supports its own shallow
+! convection options with nlocal=7
 
-  ! calculate height on full levels AGL
-  zg(:,1) = bet(1)*t(js:je,1)/grav
-  zh(:,1) = t(js:je,1)*delh(1)
-  do k = 2,kl
-    zg(:,k) = zg(:,k-1) + (bet(k)*t(js:je,k)+betm(k)*t(js:je,k-1))/grav
-    zh(:,k) = zh(:,k-1) + t(js:je,k)*delh(k)
-  end do ! k  loop
+! calculate height on full levels (neglect surface height)
+zg(:,1) = bet(1)*t(:,1)/grav
+zh(:,1) = t(:,1)*delh(1)
+do k = 2,kl
+  zg(:,k) = zg(:,k-1) + (bet(k)*t(:,k)+betm(k)*t(:,k-1))/grav
+  zh(:,k) = zh(:,k-1) + t(:,k)*delh(k)
+end do ! k  loop
        
-  ! near surface air density (see sflux.f and cable_ccam2.f90)
-  rhos(:) = ps(js:je)/(rdry*tss(js:je))
+! near surface air density (see sflux.f and cable_ccam2.f90)
+rhos(:) = ps(:)/(rdry*tss(:))
     
-  lqg  = qg(js:je,:)
-  lqfg = qfg(js:je,:)
-  lqlg = qlg(js:je,:)
-  lni  = ni(js:je,:)
-  lstratcloud = stratcloud(js:je,:)
-  
-  ltke   = tke(js:je,:)
-  leps   = eps(js:je,:)
-  lshear = shear(js:je,:)
-  
-  lu     = u(js:je,:)
-  lv     = v(js:je,:)
+! transform to ocean reference frame and temp to theta
+do k = 1,kl
+  rhs(:,k) = t(:,k)*sigkap(k) ! theta
+end do
+
+! Evaluate EDMF scheme
+select case(nvmix)
+  case(6)  
+    select case(nlocal)
+      case(0) ! atm only, no counter gradient
+        nlocal_mode = 1
+      case(7) ! atm only, mass-flux counter gradient
+        nlocal_mode = 0
+      case default
+        write(6,*) "ERROR: Invalid nlocal = ",nlocal
+        stop -1
+    end select
+  case(9)
+    select case(nlocal)
+      case(0) ! coupled atm-ocn, no counter gradient
+        nlocal_mode = 3
+      case(7) ! coupled atm-ocn, mass-flux counter gradient
+        nlocal_mode = 2
+      case default
+        write(6,*) "ERROR: Invalid nlocal = ",nlocal
+        stop -1
+    end select
+end select
     
-  ! transform to ocean reference frame and temp to theta
-  do k = 1,kl
-    rhs(:,k) = t(js:je,k)*sigkap(k) ! theta
-  end do
+call tkemix(rkm,rhs,qg,qlg,qfg,ni,stratcloud,u,v,pblh,fg,eg,                   &
+            cduv,ps,zg,zh,sig,rhos,ustar,dt,nlocal_mode,tke,eps,shear,         &
+            dx,land,tile,imax,kl)  
 
-  ! default ocean data in case ocean is disabled  
-  w_e = 0.
-  deptho_max = 0.
-  d_zcr = 1.
-  deptho_depth = 0.
-  deptho_depth_hl = 0.
-  deptho_dz = 0.
-  deptho_dz_hl = 0.
-  w_t = 0.
-  w_s = 0.
-  w_u = 0.
-  w_v = 0.
-  dwdx_o = 0.
-  dwdy_o = 0.
-  ibot = ol
-  ubot_o = 0.
-  vbot_o = 0.
-  utop_o = 0.
-  vtop_o = 0.
-  cd_water = 0.
-  cdh_water = 0.
-  cdbot_water = 0.
-  wt0_o = 0.
-  wt0rad_o = 0.
-  wt0melt_o = 0.
-  wt0eg_o = 0.
-  wt0fb_o = 0.
-  ws0_o = 0.
-  ws0subsurf_o = 0.
-  wu0_o = 0.
-  wv0_o = 0.
-  zo_o = 0. 
-  rad_o = 0.
-  w_tke = 1.e-8
-  w_eps = 1.e-11
-  i_u = 0.
-  i_v = 0.
-  icefg_a = 0.
-  imass = 100.
-  cd_ice = 0.
-  cdbot_ice = 0.
-  
-  
-  if ( nlocal_mode==2 .or. nlocal_mode==3 ) then
-    ! export ocean data before mixing  
-    call mloexport("eta",w_e,0,0,water_g(tile),depth_g(tile),imax)
-    call mloexpdep("depth_hl",deptho_max,ol+1,0,depth_g(tile),imax)
-    d_zcr = max( 1. + max(w_e,-delwater)/max(deptho_max,1.e-4), minwater/max(deptho_max,1.e-4) )
-    do k = 1,ol
-      call mloexpdep("depth_fl",deptho_depth(:,k),k,0,depth_g(tile),imax)
-      deptho_depth(:,k) = deptho_depth(:,k)*d_zcr
-    end do
-    do k = 1,ol+1
-      call mloexpdep("depth_hl",deptho_depth_hl(:,k),k,0,depth_g(tile),imax)
-      deptho_depth_hl(:,k) = deptho_depth_hl(:,k)*d_zcr
-    end do
-    do k = 1,ol
-      call mloexpdep("depth_dz_fl",deptho_dz(:,k),k,0,depth_g(tile),imax)
-      deptho_dz(:,k) = deptho_dz(:,k)*d_zcr
-    end do
-    do k = 2,ol
-      call mloexpdep("depth_dz_hl",deptho_dz_hl(:,k),k,0,depth_g(tile),imax)
-      deptho_dz_hl(:,k) = deptho_dz_hl(:,k)*d_zcr
-    end do
-    do k = 1,ol
-      call mloexport("temp",w_t(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloexport("sal",w_s(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloexport("u",w_u(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloexport("v",w_v(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloexport("dwdx",dwdx_o(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloexport("dwdy",dwdy_o(:,k),k,0,water_g(tile),depth_g(tile),imax)  
-    end do
-    rbot = real(ibot)
-    call mloexport("ibot",rbot,0,0,water_g(tile),depth_g(tile),imax)
-    ibot = nint(rbot)
-    call mloexport("ubot",ubot_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloexport("vbot",vbot_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloexport("utop",utop_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloexport("vtop",vtop_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mlodiag("cd",cd_water,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("cdh",cdh_water,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("cd_bot",cdbot_water,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wt0",wt0_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wt0_rad",wt0rad_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wt0_melt",wt0melt_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wt0_eg",wt0eg_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wt0_fb",wt0fb_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("ws0",ws0_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("ws0_subsurf",ws0subsurf_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wu0",wu0_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("wv0",wv0_o,0,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlodiag("zo",zo_o,0,0,dgwater_g(tile),depth_g(tile),imax)   
-    do k = 1,ol
-      call mlodiag("rad",rad_o(:,k),k,0,dgwater_g(tile),depth_g(tile),imax)
-    end do    
-    do k = 1,ol
-      call mloexpturb("tke",w_tke(:,k),k,0,turb_g(tile),depth_g(tile),imax)
-      call mloexpturb("eps",w_eps(:,k),k,0,turb_g(tile),depth_g(tile),imax)
-    end do
-    call mloexpice("u",i_u,0,ice_g(tile),depth_g(tile),imax)
-    call mloexpice("v",i_v,0,ice_g(tile),depth_g(tile),imax)
-    call mlodiagice("fg",icefg_a,0,dgice_g(tile),depth_g(tile),imax)
-    call mlodiagice("mass",imass,0,dgice_g(tile),depth_g(tile),imax)
-    call mlodiagice("cd",cd_ice,0,dgice_g(tile),depth_g(tile),imax)
-    call mlodiagice("cd_bot",cdbot_ice,0,dgice_g(tile),depth_g(tile),imax)    
-  end if
-   
-  call tkemix(rkm,rhs,lqg,lqlg,lqfg,lni,lstratcloud,lu,lv,pblh(js:je),           &
-              fg(js:je),eg(js:je),cduv(js:je),ps(js:je),zg,zh,sig,               &
-              rhos,ustar(js:je),dt,nlocal_mode,ltke,leps,lshear,dx,land(js:je),  &
-              w_t,w_s,w_u,w_v,w_tke,w_eps,deptho_depth,deptho_depth_hl,          &
-              deptho_dz,deptho_dz_hl,dwdx_o,dwdy_o,ibot,ubot_o,vbot_o,           &
-              utop_o,vtop_o,cd_water,cdh_water,cdbot_water,wt0_o,wt0rad_o,       &
-              wt0melt_o,wt0eg_o,wt0fb_o,ws0_o,ws0subsurf_o,wu0_o,wv0_o,zo_o,     &
-              rad_o,i_u,i_v,fracice(js:je),icefg_a,imass,cd_ice,cdbot_ice,       &
-              imax,kl,ol)  
-  
-  qg(js:je,:)         = lqg
-  qfg(js:je,:)        = lqfg
-  qlg(js:je,:)        = lqlg
-  ni(js:je,:)         = lni
-  stratcloud(js:je,:) = lstratcloud
-
-  tke(js:je,:)        = ltke
-  eps(js:je,:)        = leps
-
-  u(js:je,:)          = lu
-  v(js:je,:)          = lv
-  
-  do k = 1,kl
-    ! replace counter gradient term with cqmix
-    ! save Km and Kh for output
-    rkmsave(js:je,k) = rkm(:,k)*cqmix
-    rkhsave(js:je,k) = rkm(:,k)*cqmix
-    ! transform winds back to Earth reference frame and theta to temp
-    t(js:je,k) = rhs(:,k)/sigkap(k)
-  enddo    !  k loop
-  
-  lrho(1:imax) = ps(js:je)/(rdry*tss(js:je))
-  taux(js:je)  = lrho(1:imax)*cduv(js:je)*u(js:je,1)
-  tauy(js:je)  = lrho(1:imax)*cduv(js:je)*v(js:je,1)
-  
-  if ( nlocal_mode==2 .or. nlocal_mode==3 ) then
-    ! import ocean data after mixing  
-    do k = 1,ol
-      call mloimport("temp",w_t(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloimport("sal",w_s(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloimport("u",w_u(:,k),k,0,water_g(tile),depth_g(tile),imax)
-      call mloimport("v",w_v(:,k),k,0,water_g(tile),depth_g(tile),imax)
-    end do
-    call mloimport("ubot",ubot_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloimport("vbot",vbot_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloimport("utop",utop_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mloimport("vtop",vtop_o,0,0,water_g(tile),depth_g(tile),imax)
-    call mlo_updatediag("wu0",wu0_o,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlo_updatediag("wv0",wv0_o,0,dgwater_g(tile),depth_g(tile),imax)
-    call mlo_updatediag("wt0",wt0_o,0,dgwater_g(tile),depth_g(tile),imax)    
-    do k = 1,ol
-      call mloimpturb("tke",w_tke(:,k),k,0,turb_g(tile),depth_g(tile),imax)
-      call mloimpturb("eps",w_eps(:,k),k,0,turb_g(tile),depth_g(tile),imax)
-    end do  
-    call mloimpice("u",i_u,0,ice_g(tile),depth_g(tile),imax)
-    call mloimpice("v",i_v,0,ice_g(tile),depth_g(tile),imax)    
-    call mloimpice("fracice",fracice(js:je),0,ice_g(tile),depth_g(tile),imax)        
-    ! export ocean SST
-    call mlosurf("sst",tss(js:je),0,water_g(tile),ice_g(tile),depth_g(tile),imax)
-  end if
-  
-end do ! tile = 1,ntiles
-!$omp end do nowait
+do k = 1,kl
+  ! replace counter gradient term
+  ! save Km and Kh for output
+  rkmsave(:,k) = rkm(:,k)*cqmix
+  rkhsave(:,k) = rkm(:,k)*cqmix
+  ! transform winds back to Earth reference frame and theta to temp
+  t(:,k) = rhs(:,k)/sigkap(k)
+enddo    !  k loop
 
 return
 end subroutine tkeeps_work

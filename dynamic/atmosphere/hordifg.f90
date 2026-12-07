@@ -71,7 +71,7 @@ use vecsuv_m
 
 implicit none
 
-real, dimension(ifull+iextra,kl,3) :: uvwc
+real, dimension(ifull+iextra,kl,3) :: uvw
 real, dimension(ifull+iextra,kl) :: uav, vav
 real, dimension(ifull+iextra,kl) :: xfact, yfact, t_kh
 real, dimension(ifull,kl) :: dwdx, dwdy
@@ -83,6 +83,7 @@ real dudx, dudy, dvdx, dvdy, dudz, dvdz
 real r1, r2, cc, base
 real ucc, vcc, wcc
 real delphi, hdif
+real tv
 integer iq, k, nhora, nhorx
 integer nstart, nend, nt, ntr, kmax
 integer, parameter :: nf=2
@@ -115,6 +116,9 @@ do k = 1,kl
   yfact(:,k) = 0.
   uav(:,k) = 0.
   vav(:,k) = 0.
+  uvw(:,k,1) = 0.
+  uvw(:,k,2) = 0.
+  uvw(:,k,3) = 0.  
 end do
 emi(1:ifull) = ps(1:ifull)/em(1:ifull)
 !ptemp(1:ifull) = ps(1:ifull)**.286
@@ -137,24 +141,21 @@ do k = 1,kl
   vav(1:ifull,k) = av_vmod*v(1:ifull,k) + (1.-av_vmod)*savv(1:ifull,k)
 end do
 
-! *****************************************************************************
-! DIAGNOSTICS
-! *****************************************************************************
-
 call boundsuv(uav,vav,allvec=.true.)
 
-! calculate vertical velocity in m/s - used in hordifg and later in CCAM code
+! calculate vertical velocity in m/s
 ! omega = ps*dpsldt
-! wvel = -R/g * (T+Tnhs) * dpsldt/sig
+! ww = -R/g * (T+Tnhs) * dpsldt/sig
 do k = 1,kl
   do iq = 1,ifull  
-    !tv = t(iq,k)*(1.+0.61*qg(iq,k)-qlg(iq,k)-qfg(iq,k))
+    tv = t(iq,k)*(1.+0.61*qg(iq,k)-qlg(iq,k)-qfg(iq,k))
     !tnhs(iq,k) = (phi_nh(iq,k)-phi_nh(iq,k-1)-betm(k)*tnhs(iq,k-1))/bet(k)
-    wvel(iq,k) = (-rdry/grav)*t(iq,k)*dpsldt(iq,k)/sig(k)
+    !wvel(iq,k) = (dpsldt(iq,k)/sig(k)-dpsdt(iq)/(864.*ps(iq))) &
+    !             *(-rdry/grav)*tv
+    wvel(iq,k) = dpsldt(iq,k)/sig(k)*(-rdry/grav)*tv
   end do  
 end do
 
-! calculate updraft helicity
 call uh_calc(uav,vav,t)
 
 ! Calculate shear for tke
@@ -217,21 +218,16 @@ if ( nvmix==6 .or. nvmix==9 ) then
   end do
   
 end if ! nvmix=6 .or. nvmix==9
-
-
-! *****************************************************************************
-! HORIZONAL DIFFUSION
-! *****************************************************************************
       
 ! usual deformation for nhorjlm=1 or nhorjlm=2
 if ( nhorjlm==1 .or. nhorjlm==2 .or. nhorps==0 .or. nhorps==-2 ) then 
   do k = 1,kl
     ! in hordifgt, need to calculate Cartesian components 
-    uvwc(1:ifull,k,1) = ax(1:ifull)*u(1:ifull,k) + bx(1:ifull)*v(1:ifull,k)
-    uvwc(1:ifull,k,2) = ay(1:ifull)*u(1:ifull,k) + by(1:ifull)*v(1:ifull,k)
-    uvwc(1:ifull,k,3) = az(1:ifull)*u(1:ifull,k) + bz(1:ifull)*v(1:ifull,k)
+    uvw(1:ifull,k,1) = ax(1:ifull)*u(1:ifull,k) + bx(1:ifull)*v(1:ifull,k)
+    uvw(1:ifull,k,2) = ay(1:ifull)*u(1:ifull,k) + by(1:ifull)*v(1:ifull,k)
+    uvw(1:ifull,k,3) = az(1:ifull)*u(1:ifull,k) + bz(1:ifull)*v(1:ifull,k)
   end do
-  call bounds(uvwc(:,:,1:3))
+  call bounds(uvw(:,:,1:3))
 end if
 
 ! apply horz diffusion
@@ -244,6 +240,7 @@ select case(nhorjlm)
     ! More recently (21/9/00) I think original Smag has khdif=0.8
     ! Smag's actual diffusion also differentiated Dt and Ds
     ! t_kh is kh at t points
+    call boundsuv(uav,vav,allvec=.true.)
     do k = 1,kl
       hdif = dt*hdiff(k) ! N.B.  hdiff(k)=khdif*.1  
       do iq = 1,ifull
@@ -261,9 +258,9 @@ select case(nhorjlm)
     do k = 1,kl
       hdif = dt*hdiff(k)/ds ! N.B.  hdiff(k)=khdif*.1  
       do iq = 1,ifull
-        cc = (uvwc(ie(iq),k,1)-uvwc(iw(iq),k,1))**2 + (uvwc(in(iq),k,1)-uvwc(is(iq),k,1))**2 + &
-             (uvwc(ie(iq),k,2)-uvwc(iw(iq),k,2))**2 + (uvwc(in(iq),k,2)-uvwc(is(iq),k,2))**2 + &
-             (uvwc(ie(iq),k,3)-uvwc(iw(iq),k,3))**2 + (uvwc(in(iq),k,3)-uvwc(is(iq),k,3))**2
+        cc = (uvw(ie(iq),k,1)-uvw(iw(iq),k,1))**2 + (uvw(in(iq),k,1)-uvw(is(iq),k,1))**2 + &
+             (uvw(ie(iq),k,2)-uvw(iw(iq),k,2))**2 + (uvw(in(iq),k,2)-uvw(is(iq),k,2))**2 + &
+             (uvw(ie(iq),k,3)-uvw(iw(iq),k,3))**2 + (uvw(in(iq),k,3)-uvw(is(iq),k,3))**2
         ! N.B. using double grid length
         t_kh(iq,k)= 0.5*sqrt(cc)*hdif*ps(iq) ! this one without em in D terms
       end do
@@ -274,19 +271,20 @@ select case(nhorjlm)
     do k = 1,kl
       hdif = dt*hdiff(k)/ds ! N.B.  hdiff(k)=khdif*.1
       do iq = 1,ifull
-        cc = (uvwc(ie(iq),k,1)-uvwc(iw(iq),k,1))**2 + (uvwc(in(iq),k,1)-uvwc(is(iq),k,1))**2 + &
-             (uvwc(ie(iq),k,2)-uvwc(iw(iq),k,2))**2 + (uvwc(in(iq),k,2)-uvwc(is(iq),k,2))**2 + &
-             (uvwc(ie(iq),k,3)-uvwc(iw(iq),k,3))**2 + (uvwc(in(iq),k,3)-uvwc(is(iq),k,3))**2 + &
+        cc = (uvw(ie(iq),k,1)-uvw(iw(iq),k,1))**2 + (uvw(in(iq),k,1)-uvw(is(iq),k,1))**2 + &
+             (uvw(ie(iq),k,2)-uvw(iw(iq),k,2))**2 + (uvw(in(iq),k,2)-uvw(is(iq),k,2))**2 + &
+             (uvw(ie(iq),k,3)-uvw(iw(iq),k,3))**2 + (uvw(in(iq),k,3)-uvw(is(iq),k,3))**2 + &
              .01*(dpsldt(ie(iq),k)*ps(ie(iq))-dpsldt(iw(iq),k)*ps(iw(iq)))**2+ &
              .01*(dpsldt(in(iq),k)*ps(in(iq))-dpsldt(is(iq),k)*ps(is(iq)))**2 
         ! approx 1 Pa/s = .1 m/s     
         ! N.B. using double grid length
-        t_kh(iq,k) = 0.5*sqrt(cc)*hdif*ps(iq) ! this one without em in D terms
+        t_kh(iq,k)= 0.5*sqrt(cc)*hdif*ps(iq) ! this one without em in D terms
       end do
     enddo
 
   case(3)
     ! K-eps model + Smag
+    call boundsuv(uav,vav,allvec=.true.)
     do k = 1,kl
       hdif = dt*hdiff(k) ! N.B.  hdiff(k)=khdif*.1
       do iq = 1,ifull
@@ -322,9 +320,7 @@ call boundsuv(xfact,yfact,stag=-9) ! MJT - can use stag=-9 option that will
                                    ! only update iwu and isv values
 
 
-! *****************************************************************************
-! UPDATE PROGNOSTIC VARIABLES
-! *****************************************************************************
+! perform diffusion ---------------------------------------------------
 
 if ( nhorps==0 .or. nhorps==-1 .or. nhorps==-4 .or. nhorps==-6 ) then
   do k = 1,kl
@@ -353,32 +349,33 @@ if ( nhorps==-4 .and. abs(iaero)>=2 ) then
   call bounds(xtg)  
 end if
 
+
 !$omp parallel
 !$omp sections
 
 ! momentum U, V, W - bounds updated above
 !$omp section
 if ( nhorps==0 .or. nhorps==-2 ) then ! for nhorps=-1,-3,-4 don't diffuse u,v
-  call hordifgt_work(uvwc(:,:,1),xfact,yfact,emi)
-end if  
+  call hordifgt_work(uvw(:,:,1),xfact,yfact,emi)
+end if
 !$omp section
 if ( nhorps==0 .or. nhorps==-2 ) then ! for nhorps=-1,-3,-4 don't diffuse u,v
-  call hordifgt_work(uvwc(:,:,2),xfact,yfact,emi)
-end if  
+  call hordifgt_work(uvw(:,:,2),xfact,yfact,emi)
+end if
 !$omp section
 if ( nhorps==0 .or. nhorps==-2 ) then ! for nhorps=-1,-3,-4 don't diffuse u,v
-  call hordifgt_work(uvwc(:,:,3),xfact,yfact,emi)
+  call hordifgt_work(uvw(:,:,3),xfact,yfact,emi)
 end if  
 
 ! potential temperture and water vapour
 !$omp section
 if ( nhorps==0 .or. nhorps==-1 .or. nhorps==-4 .or. nhorps==-5 .or. nhorps==-6 ) then
   call hordifgt_work(t,xfact,yfact,emi)  
-end if  
+end if
 !$omp section
-if ( nhorps==0 .or. nhorps==-1 .or. nhorps==-3 .or. nhorps==-4 .or. nhorps==-6 ) then  
+if ( nhorps==0 .or. nhorps==-1 .or. nhorps==-3 .or. nhorps==-4 .or. nhorps==-6 ) then
   call hordifgt_work(qg,xfact,yfact,emi)
-end if  
+end if
 
 ! cloud liquid & frozen water plus cloud fraction
 !$omp section
@@ -423,14 +420,15 @@ end if  ! (nhorps==-4.and.abs(iaero)>=2)
 
 !$omp end parallel
 
+
 if ( nhorps==0 .or. nhorps==-2 ) then ! for nhorps=-1,-3,-4 don't diffuse u,v
   do k = 1,kl
-    u(1:ifull,k) = ax(1:ifull)*uvwc(1:ifull,k,1) &
-                 + ay(1:ifull)*uvwc(1:ifull,k,2) &
-                 + az(1:ifull)*uvwc(1:ifull,k,3)
-    v(1:ifull,k) = bx(1:ifull)*uvwc(1:ifull,k,1) &
-                 + by(1:ifull)*uvwc(1:ifull,k,2) &
-                 + bz(1:ifull)*uvwc(1:ifull,k,3)
+    u(1:ifull,k) = ax(1:ifull)*uvw(1:ifull,k,1) &
+                 + ay(1:ifull)*uvw(1:ifull,k,2) &
+                 + az(1:ifull)*uvw(1:ifull,k,3)
+    v(1:ifull,k) = bx(1:ifull)*uvw(1:ifull,k,1) &
+                 + by(1:ifull)*uvw(1:ifull,k,2) &
+                 + bz(1:ifull)*uvw(1:ifull,k,3)
   end do
 end if  
 if ( nhorps==0 .or. nhorps==-1 .or. nhorps==-4 .or. nhorps==-5 .or. nhorps==-6 ) then
@@ -444,8 +442,8 @@ if ( diag .and. mydiag ) then
     write(6,*) 'k,id,jd,idjd ',k,id,jd,idjd
     write(6,*) 'k, xfact, xfactw ',k,xfact(idjd,k),xfact(iwu(idjd),k)
     write(6,*) 'k, yfact, yfacts ',k,yfact(idjd,k),yfact(isv(idjd),k)
-    write(6,*) 'k, uc,uce,ucw,ucn,ucs ',k,uvwc(idjd,k,1),uvwc(ie(idjd),k,1),uvwc(iw(idjd),k,1), &
-                                        uvwc(in(idjd),k,1),uvwc(is(idjd),k,1)
+    write(6,*) 'k, uc,uce,ucw,ucn,ucs ',k,uvw(idjd,k,1),uvw(ie(idjd),k,1),uvw(iw(idjd),k,1), &
+                                        uvw(in(idjd),k,1),uvw(is(idjd),k,1)
     write(6,*) 'k,u,v ',k,u(idjd,k),v(idjd,k)
   end do
 endif
@@ -488,7 +486,7 @@ end do
 return
 end subroutine hordifgt_work
 
-! Calculate updraft helicity    
+! Calculate updraft helicity
 subroutine uh_calc(ua,va,ta)
 
 use const_phys
@@ -519,11 +517,11 @@ end do
 do iq = 1,ifull
   updraft_helicity(iq) = 0.
 end do
-
-do iq = 1,ifull  
-  zg_h(iq,0) = 0.  
+do iq = 1,ifull
+  zg_h(iq,0) = 0.
   zg_h(iq,1) = ta(iq,1)*delh(1)
 end do
+
 do k = 2,kl
   do iq = 1,ifull
     zg_h(iq,k) = zg_h(iq,k-1) + ta(iq,k)*delh(k)
@@ -531,11 +529,11 @@ do k = 2,kl
 end do
 
 do k = 1,kl
-  do iq = 1,ifull  
+  do iq = 1,ifull
 
     z1 = zg_h(iq,k-1)
     z2 = zg_h(iq,k)
-    
+
     if ( z2>min_zg .and. z1<=max_zg ) then
 
       ! overlap
@@ -552,19 +550,19 @@ do k = 1,kl
         ! z1 is below min_zg
         dz = z2 - min_zg
       end if
-      
+
       dvdx = 0.5*(va(iev(iq),k)-va(iq,k))*emu(iq)/ds + &
              0.5*(va(iq,k)-va(iwv(iq),k))*emu(iwu(iq))/ds
       dudy = 0.5*(ua(inu(iq),k)-ua(iq,k))*emv(iq)/ds + &
              0.5*(ua(iq,k)-ua(isu(iq),k))*emv(isv(iq))/ds
-      
+
       updraft_helicity(iq) = updraft_helicity(iq) + wvel(iq,k)*(dvdx-dudy)*dz
 
     end if ! z2>min_zg .and. z1<=max_zg
-    
+
   end do  ! iq
 end do    ! k
-  
+
 return
 end subroutine uh_calc
 

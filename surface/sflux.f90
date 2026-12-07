@@ -1,6 +1,6 @@
 ! Conformal Cubic Atmospheric Model
     
-! Copyright 2015-2026 Commonwealth Scientific Industrial Research Organisation (CSIRO)
+! Copyright 2015-2025 Commonwealth Scientific Industrial Research Organisation (CSIRO)
     
 ! This file is part of the Conformal Cubic Atmospheric Model (CCAM)
 !
@@ -108,7 +108,7 @@ public cbmemiss
 public proglai, progvcmax, maxtile, soil_struc, cable_pop, ccycle, cable_potev
 public fwsoil_switch, cable_litter, gs_switch, cable_enablefao
 public smrf_switch, strf_switch, cable_gw_model, cable_roughness
-public cable_runoff, cable_soilevap
+!public cable_runoff, cable_soilevap
 public POP_NPATCH, POP_NCOHORT, POP_AGEMAX
 public cable_casatile
 
@@ -125,13 +125,15 @@ public mplant,mlitter,msoil
 ! mlo_ctrl
 public mlovlevels,mlonewice,mloexpice,mlosurf,mloinit,mloload,mloimport,mloexport
 public mloimpturb, mloimpice, mlosave, mlodiag
+public mlo_uvshear
 public mloexpdep, mloexpmelt
 public minsfc,minsal,maxsal,icemax
-public zomode,wrtemp,wrtrho,mxd,mindep,minwater,zoseaice,factchseaice,otaumode,mlosigma
-public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta
+public wlev,zomode,wrtemp,wrtrho,mxd,mindep,minwater,zoseaice,factchseaice,otaumode,mlosigma
+public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta,mlo_limitsal
 public kemaxdt,mlo_step,mlo_uvcoupl,fluxwgt,delwater,omink,omineps
 public k_mode,eps_mode,limitL,fixedce3,nops,nopb,fixedstabfunc
 public alphanir_seaice,alphanir_seasnw,alphavis_seaice,alphavis_seasnw
+public micdwn
 public mlocheck, mloexpdensity, mloexport3d, mloimport3d, mloexpgamm
 
 ! morepbl
@@ -160,8 +162,8 @@ public land
 !public slope_ave, slope_std
 
 ! soilsnow
-public tggsn,tgg,wb,wbice,smass,ssdn,ssdnn,snowd 
-public osnowd,snage,gflux,sgflux,snowflx,otgsoil 
+public tggsn,tgg,wb,wbice,smass,ssdn,ssdnn,snowd
+public osnowd,snage,gflux,sgflux,snowflx,otgsoil
 public runoff,albvisnir,snowmelt,runoff_surface
 public fracice,sicedep
 public isflag
@@ -203,7 +205,6 @@ public vmod,dgdtg
 public ga,condxpr,condspr,fes
 public fwtop
 
-! sflux
 real, save :: ri_max, zologbgin, ztv, z1onzt, chnsea
 real, save :: srcp
 real, dimension(:), allocatable, save :: taftfh, taftfhg
@@ -217,9 +218,11 @@ real, dimension(:), allocatable :: af, aft, ri
 real, dimension(:), allocatable :: fg_ocn, fg_ice, eg_ocn, eg_ice
 real, dimension(:), allocatable :: taux_ocn, taux_ice, tauy_ocn, tauy_ice
 real(kind=8), dimension(:), allocatable :: oldevspsbl, oldsbl
-
 #ifdef csircoupled
 real, dimension(:), allocatable :: river_inflow
+#endif
+
+#ifdef csircoupled
 real, dimension(:), allocatable :: dumrg, dumx
 real, dimension(:), allocatable :: dumtaux_ocn, dumtauy_ocn, dumtaux_ice, dumtauy_ice
 real, dimension(:), allocatable :: zonx, zony, zonz, costh, sinth
@@ -365,6 +368,7 @@ implicit none
     
 integer is, ie, tile, iq, k
 real, dimension(imax) :: qsat_tmp
+!real, dimension(imax) :: rg_error
 
 !     stability dependent drag coefficients using Louis (1979,blm) f'
 !     n.b. cduv, cdtq are returned as drag coeffs mult by vmod
@@ -438,20 +442,20 @@ endif
 !--------------------------------------------------------------
 call START_LOG(sfluxwater_begin)
 if ( nmlo==0 ) then ! prescribed SSTs
-  !$omp barrier
-  !$omp single
+  !$omp barrier                                                                                  ! sea
+  !$omp single                                                                                   ! sea
   call sflux_sea                                                                                 ! sea
   !$omp end single                                                                               ! sea
 elseif (abs(nmlo)>=1.and.abs(nmlo)<=9) then ! prognostic SSTs                                    ! sea
   call sflux_mlo                                                                                 ! sea
 end if                                                                                           ! sea
-!$omp do schedule(static) private(is,ie)
+!$omp do schedule(static) private(is,ie)                                                         ! sea
 do tile = 1,ntiles                                                                               ! sea
   is = (tile-1)*imax + 1                                                                         ! sea
   ie = tile*imax                                                                                 ! sea
   call nantest("after sflux_water",is,ie,"surface")                                              ! sea
 end do                                                                                           ! sea
-!$omp end do nowait                                                                                         ! sea
+!$omp end do nowait                                                                              ! sea
 call END_LOG(sfluxwater_end)
 
 
@@ -460,16 +464,16 @@ call START_LOG(sfluxland_begin)
 if ( nhstest>=0 ) then                                                                           ! land
   select case(nsib)                                                                              ! land
     case(3,5)                                                                                    ! land
-      !$omp barrier
-      !$omp single
+      !$omp barrier                                                                              ! land
+      !$omp single                                                                               ! land
       call sflux_land                                                                            ! land
-      !$omp end single                                                                       ! land
+      !$omp end single                                                                           ! land
     case(7)                                                                                      ! land
       call sib4 ! call cable                                                                     ! land 
     end select                                                                                   ! land
 end if                                                                                           ! land
 ! update remaining diagnostic arrays                                                             ! land
-!$omp do schedule(static) private(is,ie,iq)
+!$omp do schedule(static) private(is,ie,iq)                                                      ! land
 do tile = 1,ntiles                                                                               ! land
   is = (tile-1)*imax + 1                                                                         ! land
   ie = tile*imax                                                                                 ! land
@@ -483,7 +487,7 @@ do tile = 1,ntiles                                                              
   end do                                                                                         ! land
   call nantest("after sflux_land",is,ie,"surface")                                               ! land
 end do                                                                                           ! land
-!$omp end do nowait                                                                                          ! land
+!$omp end do nowait                                                                              ! land
 call END_LOG(sfluxland_end)
 !----------------------------------------------------------
 
@@ -491,14 +495,14 @@ call END_LOG(sfluxland_end)
 call START_LOG(sfluxurban_begin)
 if ( nurban/=0 .and. nhstest>=0 ) then                                                           ! urban
   call sflux_urban                                                                               ! urban
-  !$omp do schedule(static) private(is,ie)
-  do tile = 1,ntiles                                                                             ! urban
-    is = (tile-1)*imax + 1                                                                       ! urban
-    ie = tile*imax                                                                               ! urban
-    call nantest("after sflux_urban",is,ie,"surface")                                            ! urban
-  end do                                                                                         ! urban
-  !$omp end do nowait                                                                                        ! urban
 end if                                                                                           ! urban
+!$omp do schedule(static) private(is,ie)                                                         ! urban
+do tile = 1,ntiles                                                                               ! urban
+  is = (tile-1)*imax + 1                                                                         ! urban
+  ie = tile*imax                                                                                 ! urban
+  call nantest("after sflux_urban",is,ie,"surface")                                              ! urban
+end do                                                                                           ! urban
+!$omp end do nowait                                                                              ! urban
 call END_LOG(sfluxurban_end)
 ! ----------------------------------------------------------------------
 
@@ -556,13 +560,13 @@ do tile = 1,ntiles
   
   ! Update runoff for river routing
   if ( wt_transport==1 ) then
-    ! surface runoff to rivers  
+    ! surface runoff to rivers
     watbdy(is:ie) = watbdy(is:ie) + runoff_surface(is:ie)
     ! sub-surface runoff to ground water (mm -> m)
     wtd(is:ie) = wtd(is:ie) + (runoff(is:ie)-runoff_surface(is:ie))/1000.
   else
     watbdy(is:ie) = watbdy(is:ie) + runoff(is:ie) ! runoff in mm
-  end if  
+  end if
   
   !! correct longwave radiation due to change in tss
   !if ( odcalc ) then
@@ -1103,7 +1107,6 @@ implicit none
 
 integer tile, is, ie, k
 
-
 !$omp do schedule(static) private(is,ie,k)
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -1123,14 +1126,14 @@ do tile = 1,ntiles
                       zoh(is:ie),zoq(is:ie),theta(is:ie),ga(is:ie),turb_g(tile))
   
   do k = 1,ms 
-    call mloexport("temp",tgg(is:ie,k),k,0,water_g(tile),depth_g(tile),imax) 
+    call mloexport("temp",tgg(is:ie,k),k,0,water_g(tile),depth_g(tile)) 
     where ( tgg(is:ie,k)<100. )     
       tgg(is:ie,k) = tgg(is:ie,k) + wrtemp 
     end where                 
   end do          
-  call mloexpice("tsurf",tggsn(is:ie,1),0,ice_g(tile),depth_g(tile),imax) 
-  call mloexpice("temp0",tggsn(is:ie,2),0,ice_g(tile),depth_g(tile),imax) 
-  call mloexpice("temp1",tggsn(is:ie,3),0,ice_g(tile),depth_g(tile),imax) 
+  call mloexpice("tsurf",tggsn(is:ie,1),0,ice_g(tile),depth_g(tile)) 
+  call mloexpice("temp0",tggsn(is:ie,2),0,ice_g(tile),depth_g(tile)) 
+  call mloexpice("temp1",tggsn(is:ie,3),0,ice_g(tile),depth_g(tile)) 
 
 end do
 !$omp end do nowait
@@ -1182,17 +1185,17 @@ umod = vmod ! this is vmod, but accounts for moving surface                     
 ! only update fluxes if using coupled mixing (calcprog=.false.)                                ! MLO
 ! prognostic variables are then updated in tkeeps.f90                                          ! MLO
 if ( nvmix/=9 ) then                                                                           ! MLO
-  calcprog = 0 ! update ocean and sea-ice                                                        ! MLO
+  calcprog=0 ! update ocean and sea-ice                                                        ! MLO
 else                                                                                           ! MLO
-  calcprog = 3 ! update sea-ice thermodynamics only                                              ! MLO
+  calcprog=3 ! update sea-ice thermodynamics only                                              ! MLO
 end if                                                                                         ! MLO
                                                                                                ! MLO
 ! inflow and outflow model for rivers                                                          ! MLO
 if ( abs(nmlo)==1 ) then                                                                       ! MLO
   ! Single column                                                                              ! MLO
   ! set free surface to zero when water is not conserved                                       ! MLO
-  neta = 0.                                                                                      ! MLO
-  call mloimport("eta",neta,0,0,water,depth,imax)                                                   ! MLO
+  neta=0.                                                                                      ! MLO
+  call mloimport("eta",neta,0,0,water,depth)                                                   ! MLO
   dumw(1:imax) = 0.                                                                            ! MLO  
 else if ( abs(nmlo)>=2 ) then                                                                  ! MLO
   ! river inflow                                                                               ! MLO
@@ -1204,7 +1207,7 @@ else if ( abs(nmlo)>=2 ) then                                                   
   if ( mlo_adjeta>0 ) then                                                                     ! MLO
     ! lake outflow                                                                             ! MLO
     neta(1:imax) = 0.                                                                          ! MLO
-    call mloexport("eta",neta,0,0,water,depth,imax)                                                 ! MLO
+    call mloexport("eta",neta,0,0,water,depth)                                                 ! MLO
     do iq = 1,imax                                                                             ! MLO
       if ( outflowmask(iq) ) then                                                              ! MLO
         oflow = max( neta(iq), 0. )                                                            ! MLO
@@ -1212,24 +1215,24 @@ else if ( abs(nmlo)>=2 ) then                                                   
         neta(iq) = neta(iq) - oflow                                                            ! MLO
       end if                                                                                   ! MLO
     end do                                                                                     ! MLO
-    call mloimport("eta",neta,0,0,water,depth,imax)                                                 ! MLO
+    call mloimport("eta",neta,0,0,water,depth)                                                 ! MLO
   end if                                                                                       ! MLO
 else                                                                                           ! MLO
   dumw(1:imax) = 0.                                                                            ! MLO
 end if                                                                                         ! MLO
                                                                                                ! MLO
 ! Ocean mixing                                                                                 ! MLO
-dumrg(:) = -rgsave(:)                                                                            ! MLO
-dumx(:) = condx(:)/dt ! total precip                                                             ! MLO
-dums(:) = (conds(:)+condg(:))/dt  ! ice, snow and graupel precip                                 ! MLO
+dumrg(:)=-rgsave(:)                                                                            ! MLO
+dumx(:)=condx(:)/dt ! total precip                                                             ! MLO
+dums(:)=(conds(:)+condg(:))/dt  ! ice, snow and graupel precip                                 ! MLO
 call mloeval(tss,zo,cduv,cdtq,umod,fg,eg,levspsbl,lsbl,wetfac,epot,epan,fracice,sicedep,     & ! MLO
              snowd,dt,azmin,azmin,sgdn,dumrg,dumx,dums,uav,vav,t(1:imax),qg(1:imax),         & ! MLO
              ps(1:imax),swrsave,fbeamvis,fbeamnir,dumw,0,calcprog,                           & ! MLO
-             depth,dgice,dgscrn,dgwater,ice,water,turb,imax,ol)                                        ! MLO
-call mloextra(0,zoh,azmin,0,dgwater,dgice,ice,depth,imax)                                           ! MLO
-call mloextra(3,zoq,azmin,0,dgwater,dgice,ice,depth,imax)                                           ! MLO
-call mloextra(1,taux,azmin,0,dgwater,dgice,ice,depth,imax)                                          ! MLO
-call mloextra(2,tauy,azmin,0,dgwater,dgice,ice,depth,imax)                                          ! MLO
+             depth,dgice,dgscrn,dgwater,ice,water,turb)                                        ! MLO
+call mloextra(0,zoh,azmin,0,dgwater,dgice,ice,depth)                                           ! MLO
+call mloextra(3,zoq,azmin,0,dgwater,dgice,ice,depth)                                           ! MLO
+call mloextra(1,taux,azmin,0,dgwater,dgice,ice,depth)                                          ! MLO
+call mloextra(2,tauy,azmin,0,dgwater,dgice,ice,depth)                                          ! MLO
                                                                                                ! MLO
 where ( .not.land(1:imax) )                                                                    ! MLO
   tpan = tss(:) ! assume tss_sh=0.                                                             ! MLO
@@ -1739,7 +1742,12 @@ use pbl_m                        ! Boundary layer arrays
 use permsurf_m                   ! Fixed surface arrays
 use screen_m                     ! Screen level diagnostics
 use sigs_m                       ! Atmosphere sigma levels
+use soil_m                       ! Soil and surface data
+use soilsnow_m                   ! Soil, snow and surface data
+use soilv_m                      ! Soil parameters
+use vegpar_m                     ! Vegetation arrays
 use work2_m                      ! Diagnostic arrays
+use work3_m                      ! Mk3 land-surface diagnostic arrays
 
 implicit none
       

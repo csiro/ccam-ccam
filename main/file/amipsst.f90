@@ -410,7 +410,7 @@ if ( nmlo==0 ) then
 elseif ( ktau>0 ) then
     
   old = tgg(:,1)
-  call mloexpmelt(timelt,ifull,imax)
+  call mloexpmelt(timelt)
   timelt = min(timelt+0.01,tgg(:,1))
   new = tgg(:,1)*(1.-fraciceb(:)) + timelt(:)*fraciceb(:) - wrtemp
     
@@ -435,19 +435,19 @@ elseif ( ktau>0 ) then
       call ccmpi_abort(-1)
     end if
     wgt = dt/real(nud_hrs*3600)
-    call mloexport("temp",old,1,0,ifull,imax)
+    call mloexport("temp",old,1,0)
     delta = new - old
     do k = 1,kbotmlo
       old = 273.16 - wrtemp  
-      call mloexport("temp",old,k,0,ifull,imax)
+      call mloexport("temp",old,k,0)
       old = old + max( wgt*delta, 271.16-wrtemp-old )
-      call mloimport("temp",old,k,0,ifull,imax)
+      call mloimport("temp",old,k,0)
     end do  
   
   end if ! mbd_mlo ..else..
   
   do k = 1,ms
-    call mloexport("temp",tgg(:,k),k,0,ifull,imax)
+    call mloexport("temp",tgg(:,k),k,0)
     where ( tgg(:,k)<100. )
       tgg(:,k) = tgg(:,k) + wrtemp
     end where    
@@ -1347,7 +1347,7 @@ if ( nmlo==0 ) then
 elseif ( ktau>0 ) then
     
   oldsst = ssta
-  call mloexpmelt(timelt,ifull,imax)
+  call mloexpmelt(timelt)
   timelt = min(timelt+0.01,ssta)
   newsst = ssta*(1.-fraciceb(:)) + timelt(:)*fraciceb(:) - wrtemp
     
@@ -1373,19 +1373,19 @@ elseif ( ktau>0 ) then
     end if
 
     wgt = dt/real(nud_hrs*3600)
-    call mloexport("temp",oldsst,1,0,ifull,imax)
+    call mloexport("temp",oldsst,1,0)
     deltasst = newsst - oldsst
     do k = 1,kbotmlo
       oldsst = 273.16 - wrtemp  
-      call mloexport("temp",oldsst,k,0,ifull,imax)
+      call mloexport("temp",oldsst,k,0)
       newsst = oldsst + max( wgt*deltasst, 271.16-wrtemp-oldsst )
-      call mloimport("temp",newsst,k,0,ifull,imax)
+      call mloimport("temp",newsst,k,0)
     end do  
     
  end if ! mbd_mlo/=0 ..else..  
     
   do k = 1,ms
-    call mloexport("temp",tgg(:,k),k,0,ifull,imax)
+    call mloexport("temp",tgg(:,k),k,0)
     where ( tgg(:,k)<100. )
       tgg(:,k) = tgg(:,k) + wrtemp
     end where    

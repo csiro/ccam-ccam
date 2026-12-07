@@ -41,7 +41,7 @@ implicit none
 private
 public helmsor
 public helmsol
-public mghelm, mgmlo, mgsor_init, mgzz_init
+public mghelm,mgmlo,mgsor_init,mgzz_init
 
 ! Congujate gradient
 
@@ -363,7 +363,7 @@ subroutine helmsol(zz,zzn,zze,zzw,zzs,helm,s,rhs)
 !     Note that the ILU preconditioner is expensive to set up. This code 
 !     works best with ntbar=0 so the matrix doesn't change in time.
 
-use atmosphere_arrays_m
+use atmosphere_arrays_m, only : helmmeth, precon, restol
 use cc_mpi
 use indices_m
 use newmpar_m
@@ -379,7 +379,7 @@ real, intent(in), dimension(ifull) :: zz,zzn,zze,zzw,zzs
 real, intent(in) :: helm(ifull,kl)             ! Helmholtz coefficients
 real, intent(inout) :: s(ifull+iextra,kl)      ! Solution
 real, intent(in) :: rhs(ifull,kl)              ! RHS
-real, dimension(ifull,kl) :: fac, invfac, vv, sx
+real, dimension(ifull,kl) :: fac, invfac, v, sx
 real, dimension(ifull+iextra,kl) :: d, r, h
 
 real, dimension(kl) :: alpha, beta, smag, &
@@ -449,18 +449,18 @@ gamma_1 = 0.
 do k=1,klim
    if ( k <= precon ) then
       do iq=1,ifull
-         vv(iq,k) = zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
-                    zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) + &
+         v(iq,k) = zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
+                   zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) + &
                     d(iq,k)*fac(iq,k) 
-         tmparr(iq) = d(iq,k)*vv(iq,k)
+         tmparr(iq) = d(iq,k)*v(iq,k)
          tmparr2(iq) = r(iq,k)*h(iq,k)
       end do
    else
       do iq=1,ifull
-         vv(iq,k) = ( zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
-                      zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) ) *  &
-                      invfac(iq,k) + d(iq,k)
-         tmparr(iq) = d(iq,k)*vv(iq,k)
+         v(iq,k) = ( zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
+                     zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) ) *  &
+                     invfac(iq,k) + d(iq,k)
+         tmparr(iq) = d(iq,k)*v(iq,k)
          tmparr2(iq) = r(iq,k)*r(iq,k)
       end do
    end if
@@ -476,7 +476,7 @@ local_sum(1:2*klim) = (0.,0.) ! Still need the later part.
 alpha(1:klim) = ggamma_1(1:klim) / gsigma(1:klim)
 do k=1,klim
    s(1:ifull,k) = s(1:ifull,k) + alpha(k) * d(1:ifull,k)
-   r(1:ifull,k) = r(1:ifull,k) - alpha(k) * vv(1:ifull,k)
+   r(1:ifull,k) = r(1:ifull,k) - alpha(k) * v(1:ifull,k)
    if ( k <= precon) then
       call ilusolve(h,r,k)
    else
@@ -546,7 +546,7 @@ select case (helmmeth)
                   d(iq,k) = h(iq,k) + beta(k) * d(iq,k)
                   v(iq,k) = sx(iq,k) + beta(k) * v(iq,k)
                   s(iq,k) = s(iq,k) + alpha(k) * d(iq,k)
-                  r(iq,k) = r(iq,k) - alpha(k) * vv(iq,k)
+                  r(iq,k) = r(iq,k) - alpha(k) * v(iq,k)
                   tmparr(iq) = s(iq,k)*s(iq,k)
                end do
                call ilusolve(h,r,k)
@@ -556,7 +556,7 @@ select case (helmmeth)
                   d(iq,k) = h(iq,k) + beta(k) * d(iq,k)
                   v(iq,k) = sx(iq,k) + beta(k) * v(iq,k)
                   s(iq,k) = s(iq,k) + alpha(k) * d(iq,k)
-                  h(iq,k) = h(iq,k) - alpha(k) * vv(iq,k)
+                  h(iq,k) = h(iq,k) - alpha(k) * v(iq,k)
                   tmparr(iq) = s(iq,k)*s(iq,k)
                end do
             end if
@@ -623,17 +623,17 @@ select case (helmmeth)
          do k=1,klim
             if ( k <= precon) then
                do iq=1,ifull
-                  vv(iq,k) = zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
-                             zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) + &
-                             d(iq,k)*fac(iq,k)
-                  tmparr(iq) = d(iq,k)*vv(iq,k)
+                  v(iq,k) = zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
+                            zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) + &
+                            d(iq,k)*fac(iq,k)
+                  tmparr(iq) = d(iq,k)*v(iq,k)
                end do
             else
                do iq=1,ifull
-                  vv(iq,k) = ( zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
-                               zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) ) *  &
-                               invfac(iq,k) + d(iq,k)
-                  tmparr(iq) = d(iq,k)*vv(iq,k)
+                  v(iq,k) = ( zze(iq)*d(ie(iq),k) + zzw(iq)*d(iw(iq),k) + &
+                              zzn(iq)*d(in(iq),k) + zzs(iq)*d(is(iq),k) ) *  &
+                              invfac(iq,k) + d(iq,k)
+                  tmparr(iq) = d(iq,k)*v(iq,k)
                end do
             end if
             call drpdr_local(tmparr, local_sum(k))
@@ -650,7 +650,7 @@ select case (helmmeth)
             if ( k <= precon) then
                do iq=1,ifull
                   s(iq,k) = s(iq,k) + alpha(k) * d(iq,k)
-                  r(iq,k) = r(iq,k) - alpha(k) * vv(iq,k)
+                  r(iq,k) = r(iq,k) - alpha(k) * v(iq,k)
                   tmparr(iq) = s(iq,k)*s(iq,k)
                end do
                call ilusolve(h,r,k)
@@ -658,7 +658,7 @@ select case (helmmeth)
                do iq=1,ifull
                   ! Use h in place of r
                   s(iq,k) = s(iq,k) + alpha(k) * d(iq,k)
-                  h(iq,k) = h(iq,k) - alpha(k) * vv(iq,k)
+                  h(iq,k) = h(iq,k) - alpha(k) * v(iq,k)
                   tmparr(iq) = s(iq,k)*s(iq,k)
                end do
             end if
@@ -832,7 +832,7 @@ end subroutine ilusolve
 ! This version of the geometric multigrid solver is for the atmosphere
 subroutine mghelm(izz,izzn,izze,izzw,izzs,ihelm,iv,jrhs)
 
-use atmosphere_arrays_m
+use atmosphere_arrays_m, only : restol
 use cc_mpi
 use indices_m
 use newmpar_m
@@ -850,10 +850,8 @@ real, dimension(ifull,kl), intent(in) :: ihelm, jrhs
 real, dimension(ifull,kl) :: iv_new, iv_old, irhs
 real, dimension(ifull), intent(in) :: izz, izzn, izze, izzw, izzs
 real, dimension(:,:,:), allocatable :: rhs
-real, dimension(:,:,:), allocatable :: vv, helm
-real, dimension(mg_maxsize,2*kl) :: w
-real, dimension(ifull_maxcolour,kl,maxcolour):: helmc, rhsc
-real, dimension(ifull_maxcolour,maxcolour) :: zznc, zzec, zzwc, zzsc, zzc
+real, dimension(:,:,:), allocatable :: v, helm
+real, dimension(:,:), allocatable :: w
 real, dimension(mg_minsize) :: vsavc
 real, dimension(2*kl,2) :: smaxmin_g
 real, dimension(kl) :: dsolmax_g, savg, sdif, dsolmaxc, sdifc
@@ -871,11 +869,15 @@ end if
 ! parameters during the first iteration of the solution.  Effectively the mgsetup
 ! stage also becomes the first iteration of the solution.
 
+! MJT notes - tests with a F-cycle gave the same number of iterations to converge
+! as for the V-cycle.
+
 call START_LOG(helm_begin)
 
 allocate( rhs(mg_maxsize,2*kl,2:gmax+1) )
-allocate( vv(mg_maxsize,kl,gmax+1) )
+allocate( v(mg_maxsize,kl,gmax+1) )
 allocate( helm(mg_maxsize,kl,gmax+1) )
+allocate( w(mg_maxsize,2*kl) )
 
 ng  = 0
 ng4 = 0
@@ -898,30 +900,9 @@ do k = 1,kl
   end do
 end do
 
-call bounds_send(iv)
-
-! pack colour arrays at fine level
-! note that the packing reorders the calculation to update the border points first
-do nc = 1,maxcolour
-  do k = 1,kl
-    do iql = 1,ifull_colour(nc)
-      iq = iqx(iql,nc)  
-      helmc(iql,k,nc) = ihelm(iq,k)
-      rhsc(iql,k,nc)   = irhs(iq,k)
-    end do  
-  end do
-  do iql = 1,ifull_colour(nc)
-    iq = iqx(iql,nc)  
-    zznc(iql,nc) = izzn(iq)
-    zzwc(iql,nc) = izzw(iq)
-    zzec(iql,nc) = izze(iq)
-    zzsc(iql,nc) = izzs(iq)
-    zzc(iql,nc) = izz(iq)
-  end do  
-end do
 
 ! solver assumes boundaries have been updated
-call bounds_recv(iv)
+call bounds(iv)
 
 ! Before sending convegence testing data in smaxmin_g and ihelm weights, we perform one iteration of the solver
 ! that can be updated with the smaxmin_g and ihelm arrays
@@ -930,11 +911,8 @@ call bounds_recv(iv)
 iters(:) = 0
 do itr = 1,itr_mg
     
-  if ( itr==1 ) then
-    call START_LOG(mgsetup_begin)  
-  else    
-    call START_LOG(mgfine_begin)
-  end if
+  call START_LOG(mgfine_begin)
+  
   
   ! update on model grid using colours
   do i = 1,itrbgn
@@ -953,27 +931,25 @@ do itr = 1,itr_mg
       do k = 1,klim
         do iql = 1,ifull_colour_border(nc)
           iq = iqx(iql,nc)  
-          iv_new(iq,k) = ( zznc(iql,nc)*iv(iqnx(iql,nc),k)      &
-                         + zzwc(iql,nc)*iv(iqwx(iql,nc),k)      &
-                         + zzec(iql,nc)*iv(iqex(iql,nc),k)      &
-                         + zzsc(iql,nc)*iv(iqsx(iql,nc),k)      &
-                         - rhsc(iql,k,nc) )                     &
-                         /(helmc(iql,k,nc)-zzc(iql,nc))
-        end do
+          iv_new(iq,k) = ( izzn(iq)*iv(in(iq),k)      &
+                         + izzw(iq)*iv(iw(iq),k)      &
+                         + izze(iq)*iv(ie(iq),k)      &
+                         + izzs(iq)*iv(is(iq),k)      &
+                         - irhs(iq,k) )/(ihelm(iq,k)-izz(iq))
+        end do  
       end do
       call bounds_colour_send(iv_new,nc,klim=klim)
       ! calculate non-boundary grid points while waiting for halo to update
       !$omp parallel
-      !$omp do schedule(static) private(k,iq,iql)      
+      !$omp do schedule(static) private(k,iq,iql)   
       do k = 1,klim
         do iql = ifull_colour_border(nc)+1,ifull_colour(nc)
           iq = iqx(iql,nc)  
-          iv_new(iq,k) = ( zznc(iql,nc)*iv(iqnx(iql,nc),k)      &
-                         + zzwc(iql,nc)*iv(iqwx(iql,nc),k)      &
-                         + zzec(iql,nc)*iv(iqex(iql,nc),k)      &
-                         + zzsc(iql,nc)*iv(iqsx(iql,nc),k)      &
-                         - rhsc(iql,k,nc) )                     &
-                         /(helmc(iql,k,nc)-zzc(iql,nc))
+          iv_new(iq,k) = ( izzn(iq)*iv(in(iq),k)      &
+                         + izzw(iq)*iv(iw(iq),k)      &
+                         + izze(iq)*iv(ie(iq),k)      &
+                         + izzs(iq)*iv(is(iq),k)      &
+                         - irhs(iq,k) )/(ihelm(iq,k)-izz(iq))
         end do
         do iql = 1,ifull_colour(nc)
           iq = iqx(iql,nc)    
@@ -981,7 +957,7 @@ do itr = 1,itr_mg
         end do  
       end do
       !$omp end do nowait
-      !$omp end parallel      
+      !$omp end parallel
       ! receive halo
       call bounds_colour_recv(iv,nc,klim=klim)
     end do ! nc (colour) loop
@@ -995,6 +971,8 @@ do itr = 1,itr_mg
                 -izze(iq)*iv(ie(iq),k)-izzs(iq)*iv(is(iq),k) &
                 +irhs(iq,k)+iv(iq,k)*(ihelm(iq,k)-izz(iq))
     end do
+    ! test for convergence
+    dsolmax_g(k) = maxval( abs(iv(1:ifull,k)-iv_old(1:ifull,k)) ) ! cannot vectorise with -fp-precise
   end do
   !$omp end parallel do
   
@@ -1008,20 +986,15 @@ do itr = 1,itr_mg
     end do
     call mgcollect(1,w(:,1:2*kl),smaxmin_g(1:2*kl,1:2))
   else
-    ! test for convergence
-    do k = 1,klim
-      dsolmax_g(k) = maxval( abs(iv(1:ifull,k)-iv_old(1:ifull,k)) ) ! cannot vectorise with -fp-precise
-    end do
     call mgcollect(1,w(:,1:klim),dsolmax_g(1:klim),klim=klim)
-    call END_LOG(mgfine_end)
   end if
+
+  call END_LOG(mgfine_end)
 
   
   if ( mg_maxlevel_local>0 ) then
-  
-    if ( itr>1 ) then  
-      call START_LOG(mgfine_begin)
-    end if  
+    
+    call START_LOG(mgfine_begin)
 
     ! restriction
     ! (since this always operates within a panel, then ine = ien is always true)
@@ -1051,13 +1024,11 @@ do itr = 1,itr_mg
       call mgcollect(2,rhs(:,1:klim,2),dsolmax_g(:),klim=klim)
     end if  
 
-    
-    if ( itr>1 ) then
-      call END_LOG(mgfine_end)
-      call START_LOG(mgup_begin)
-    end if  
+    call END_LOG(mgfine_end)
 
-    
+
+    call START_LOG(mgup_begin)
+
     ! upscale grid
     do g = 2,gmax
 
@@ -1066,9 +1037,9 @@ do itr = 1,itr_mg
       ! update scalar field
       ! assume zero for first guess of residual (also avoids additional bounds call)
       do k = 1,klim
-        vv(1:ng,k,g) = -rhs(1:ng,k,g)/( helm(1:ng,k,g) - mg(g)%zz(1:ng) )
+        v(1:ng,k,g) = -rhs(1:ng,k,g)/( helm(1:ng,k,g) - mg(g)%zz(1:ng) )
       end do
-      call mgbounds(g,vv(:,1:klim,g),klim=klim)
+      call mgbounds(g,v(:,1:klim,g),klim=klim)
       
       ! MJT notes - As the grid size per processor becomes small with continual upscaling, this part
       ! of the code becomes dominated by communications.  We then neglect to decompose this iteration
@@ -1077,13 +1048,13 @@ do itr = 1,itr_mg
         do k = 1,klim
           ! pre smoothing
           do iq = 1,ng
-            w(iq,k) = ( mg(g)%zze(iq)*vv(mg(g)%ie(iq),k,g) + mg(g)%zzw(iq)*vv(mg(g)%iw(iq),k,g) &
-                      + mg(g)%zzn(iq)*vv(mg(g)%in(iq),k,g) + mg(g)%zzs(iq)*vv(mg(g)%is(iq),k,g) &
+            w(iq,k) = ( mg(g)%zze(iq)*v(mg(g)%ie(iq),k,g) + mg(g)%zzw(iq)*v(mg(g)%iw(iq),k,g) &
+                      + mg(g)%zzn(iq)*v(mg(g)%in(iq),k,g) + mg(g)%zzs(iq)*v(mg(g)%is(iq),k,g) &
                       - rhs(iq,k,g) )/( helm(iq,k,g) - mg(g)%zz(iq) )
           end do
         end do
-        vv(1:ng,1:klim,g) = w(1:ng,1:klim)
-        call mgbounds(g,vv(:,1:klim,g),klim=klim)
+        v(1:ng,1:klim,g) = w(1:ng,1:klim)
+        call mgbounds(g,v(:,1:klim,g),klim=klim)
       end do
     
       ng4 = mg(g)%ifull_fine
@@ -1091,9 +1062,9 @@ do itr = 1,itr_mg
       do k = 1,klim
         ! residual
         do iq = 1,ng
-          w(iq,k) = -mg(g)%zze(iq)*vv(mg(g)%ie(iq),k,g)-mg(g)%zzw(iq)*vv(mg(g)%iw(iq),k,g)   &
-                    -mg(g)%zzn(iq)*vv(mg(g)%in(iq),k,g)-mg(g)%zzs(iq)*vv(mg(g)%is(iq),k,g)   &
-                    +rhs(iq,k,g)+(helm(iq,k,g)-mg(g)%zz(iq))*vv(iq,k,g)
+          w(iq,k) = -mg(g)%zze(iq)*v(mg(g)%ie(iq),k,g)-mg(g)%zzw(iq)*v(mg(g)%iw(iq),k,g)   &
+                    -mg(g)%zzn(iq)*v(mg(g)%in(iq),k,g)-mg(g)%zzs(iq)*v(mg(g)%is(iq),k,g)   &
+                    +rhs(iq,k,g)+(helm(iq,k,g)-mg(g)%zz(iq))*v(iq,k,g)
         end do
         ! restriction
         do iq = 1,ng4
@@ -1103,7 +1074,7 @@ do itr = 1,itr_mg
       end do
       
       if ( itr==1 ) then
-        ng4 = mg(g)%ifull_fine
+        ng4 = mg(g)%ifull_fine  
         do k = 1,kl
           do iq = 1,ng4
             ! restriction helm weights
@@ -1123,41 +1094,41 @@ do itr = 1,itr_mg
 
     end do ! g loop over V levels
   
-    if ( itr>1 ) then
-      call END_LOG(mgup_end)
-    end if  
+    call END_LOG(mgup_end)
   
   
     ! solve for coarse grid
     ! MJT notes - use iterative method in case the coarse grid is still large (e.g., C25)
     if ( mg_maxlevel_local==mg_maxlevel ) then
          
-      if ( itr>1 ) then  
-        call START_LOG(mgcoarse_begin)
-      end if  
+      call START_LOG(mgcoarse_begin)
          
       g = mg_maxlevel
       ng = mg(g)%ifull
       do k = 1,klim
-        vv(1:ng,k,g) = -rhs(1:ng,k,g)/(helm(1:ng,k,g)-mg(g)%zz(1:ng))
-        sdifc(k) = max( maxval(vv(1:ng,k,g)) - minval(vv(1:ng,k,g)), 1.e-20 )        
+        v(1:ng,k,g) = -rhs(1:ng,k,g)/(helm(1:ng,k,g)-mg(g)%zz(1:ng))
+        sdifc(k) = max( maxval(v(1:ng,k,g)) - minval(v(1:ng,k,g)), 1.e-20 )        
       end do
       ! usually it takes 6 iterations for the following to converge with 35 eigenvectors
       klimc = klim
       do itrc = 1,itr_mg
         do k = 1,klimc  
-          vsavc(1:ng) = vv(1:ng,k,g)
-          do nc = 1,3
-            do iql = 1,mg_ifull_maxcolour  
-              iq = col_iq(iql,nc) 
-              vv(iq,k,g) = ( mg(g)%zzn(iq)*vv(mg(g)%in(iq),k,g) &
-                           + mg(g)%zze(iq)*vv(mg(g)%ie(iq),k,g) &
-                           + mg(g)%zzs(iq)*vv(mg(g)%is(iq),k,g) &
-                            + mg(g)%zzw(iq)*vv(mg(g)%iw(iq),k,g) &
-                          - rhs(iq,k,g) )/(helm(iq,k,g)-mg(g)%zz(iq))
+          vsavc(1:ng) = v(1:ng,k,g)
+          do nc = 1,maxcolour
+            do iql = 1,mg(g)%ifull_colour(nc)  
+              iq = mg(g)%iqx(iql,nc)  
+              w(iq,k) = ( mg(g)%zzn(iq)*v(mg(g)%in(iq),k,g) &
+                        + mg(g)%zze(iq)*v(mg(g)%ie(iq),k,g) &
+                        + mg(g)%zzs(iq)*v(mg(g)%is(iq),k,g) &
+                        + mg(g)%zzw(iq)*v(mg(g)%iw(iq),k,g) &
+                        - rhs(iq,k,g) )/(helm(iq,k,g)-mg(g)%zz(iq))
             end do  
+            do iql = 1,mg(g)%ifull_colour(nc)  
+              iq = mg(g)%iqx(iql,nc)  
+              v(iq,k,g) = w(iq,k)
+            end do
           end do ! nc = 1,maxcolour  
-          dsolmaxc(k) = maxval( abs( vv(1:ng,k,g) - vsavc(1:ng) ) )
+          dsolmaxc(k) = maxval( abs( v(1:ng,k,g) - vsavc(1:ng) ) )
         end do
         ! test for convergence
         knew = klimc
@@ -1169,55 +1140,51 @@ do itr = 1,itr_mg
         if ( klimc<1 ) exit
       end do ! itrc = 1,itr_mg
       
-      if ( itr>1 ) then
-        call END_LOG(mgcoarse_end)
-      end if  
+      call END_LOG(mgcoarse_end)
       
     end if
     
 
-    if ( itr>1 ) then
-      call START_LOG(mgdown_begin)
-    end if  
+    call START_LOG(mgdown_begin)
 
     ! downscale grid
     do g = gmax,2,-1
 
       ! send coarse grid solution to processors and also bcast global smaxmin_g
       if ( itr==1 ) then
-        call mgbcast(g+1,vv(:,1:kl,g+1),smaxmin_g(:,1:2))
+        call mgbcast(g+1,v(:,1:kl,g+1),smaxmin_g(:,1:2))
       else
-        call mgbcast(g+1,vv(:,1:klim,g+1),dsolmax_g(:),klim=klim)
+        call mgbcast(g+1,v(:,1:klim,g+1),dsolmax_g(:),klim=klim)
       end if  
 
       ng = mg(g)%ifull 
-    
+      
       do k = 1,klim
         ! interpolation
         do iq = 1,ng
-          w(iq,k) = 0.5*vv(mg(g+1)%coarse_a(iq),k,g+1)  &
-                  + 0.25*vv(mg(g+1)%coarse_b(iq),k,g+1) &
-                  + 0.25*vv(mg(g+1)%coarse_c(iq),k,g+1)
+          w(iq,k) = 0.5*v(mg(g+1)%coarse_a(iq),k,g+1)  &
+                  + 0.25*v(mg(g+1)%coarse_b(iq),k,g+1) &
+                  + 0.25*v(mg(g+1)%coarse_c(iq),k,g+1)
         end do  
         ! extension
         ! No mgbounds as the v halo has already been updated and
         ! the coarse interpolation also updates the w halo
-        vv(1:ng,k,g) = vv(1:ng,k,g) + w(1:ng,k)
+        v(1:ng,k,g) = v(1:ng,k,g) + w(1:ng,k)
       end do
     
       do i = 1,itrend
-        call mgbounds(g,vv(:,1:klim,g),klim=klim)
+        call mgbounds(g,v(:,1:klim,g),klim=klim)
         do k = 1,klim
           ! post smoothing - all iterations except final iteration
           do iq = 1,ng
-            w(iq,k) = (mg(g)%zze(iq)*vv(mg(g)%ie(iq),k,g)+mg(g)%zzw(iq)*vv(mg(g)%iw(iq),k,g) &
-                     + mg(g)%zzn(iq)*vv(mg(g)%in(iq),k,g)+mg(g)%zzs(iq)*vv(mg(g)%is(iq),k,g) &
+            w(iq,k) = (mg(g)%zze(iq)*v(mg(g)%ie(iq),k,g)+mg(g)%zzw(iq)*v(mg(g)%iw(iq),k,g) &
+                     + mg(g)%zzn(iq)*v(mg(g)%in(iq),k,g)+mg(g)%zzs(iq)*v(mg(g)%is(iq),k,g) &
                      - rhs(iq,k,g))/(helm(iq,k,g)-mg(g)%zz(iq))
           end do
         end do
-        vv(1:ng,1:klim,g) = w(1:ng,1:klim)
+        v(1:ng,1:klim,g) = w(1:ng,1:klim)
       end do
-      call mgbounds(g,vv(:,1:klim,g),klim=klim) ! for next mgbcast
+      call mgbounds(g,v(:,1:klim,g),klim=klim) ! for next mgbcast
 
     end do ! g loop over V levels
   
@@ -1225,36 +1192,33 @@ do itr = 1,itr_mg
     ! broadcast coarse solution to fine grid, as well as global smaxmin_g
     ! or convergence test dsolmax_g
     if ( itr==1 ) then
-      call mgbcast(2,vv(:,1:kl,2),smaxmin_g(:,1:2))
+      call mgbcast(2,v(:,1:kl,2),smaxmin_g(:,1:2))
     else
-      call mgbcast(2,vv(:,1:klim,2),dsolmax_g(:),klim=klim)
+      call mgbcast(2,v(:,1:klim,2),dsolmax_g(:),klim=klim)
     end if  
 
     ! interpolation
     ng = mg(1)%ifull
     do k = 1,klim
       do iq = 1,ng 
-        w(iq,k) = 0.5*vv(mg(2)%coarse_a(iq),k,2)  &
-                + 0.25*vv(mg(2)%coarse_b(iq),k,2) &
-                + 0.25*vv(mg(2)%coarse_c(iq),k,2)
+        w(iq,k) = 0.5*v(mg(2)%coarse_a(iq),k,2)  &
+                + 0.25*v(mg(2)%coarse_b(iq),k,2) &
+                + 0.25*v(mg(2)%coarse_c(iq),k,2)
       end do  
     end do
 
-    if ( itr>1 ) then
-      call END_LOG(mgdown_end)
-    end if  
+    
+    call END_LOG(mgdown_end)
     
   end if
   
   
-  if ( itr>1 ) then
-    call START_LOG(mgfine_begin)
-  end if  
+  call START_LOG(mgfine_begin)
 
   ! multi-grid solver bounds indices do not match standard iextra indicies, so we need to remap the halo
   if ( mg(1)%merge_len>1 ) then
     if ( itr==1 ) then
-      call mgbcast(1,w(:,1:kl),smaxmin_g(:,1:2),nobounds=.true.)  
+      call mgbcast(1,w(:,1:kl),smaxmin_g(:,:),nobounds=.true.)  
     else
       call mgbcast(1,w(:,1:klim),dsolmax_g(:),klim=klim,nobounds=.true.)
     end if  
@@ -1288,12 +1252,11 @@ do itr = 1,itr_mg
       do k = 1,klim
         do iql = 1,ifull_colour_border(nc)
           iq = iqx(iql,nc)  
-          iv_new(iq,k) = ( zznc(iql,nc)*iv(iqnx(iql,nc),k)      &
-                         + zzwc(iql,nc)*iv(iqwx(iql,nc),k)      &
-                         + zzec(iql,nc)*iv(iqex(iql,nc),k)      &
-                         + zzsc(iql,nc)*iv(iqsx(iql,nc),k)      &
-                         - rhsc(iql,k,nc) )                     &
-                         /(helmc(iql,k,nc)-zzc(iql,nc))
+          iv_new(iq,k) = ( izzn(iq)*iv(in(iq),k)      &
+                         + izzw(iq)*iv(iw(iq),k)      &
+                         + izze(iq)*iv(ie(iq),k)      &
+                         + izzs(iq)*iv(is(iq),k)      &
+                         - irhs(iq,k) )/(ihelm(iq,k)-izz(iq))
         end do  
       end do
       call bounds_colour_send(iv_new,nc,klim=klim)
@@ -1302,12 +1265,11 @@ do itr = 1,itr_mg
       do k = 1,klim
         do iql = ifull_colour_border(nc) + 1,ifull_colour(nc)
           iq = iqx(iql,nc)  
-          iv_new(iq,k) = ( zznc(iql,nc)*iv(iqnx(iql,nc),k)      &
-                         + zzwc(iql,nc)*iv(iqwx(iql,nc),k)      &
-                         + zzec(iql,nc)*iv(iqex(iql,nc),k)      &
-                         + zzsc(iql,nc)*iv(iqsx(iql,nc),k)      &
-                         - rhsc(iql,k,nc) )                     &
-                         /(helmc(iql,k,nc)-zzc(iql,nc))
+          iv_new(iq,k) = ( izzn(iq)*iv(in(iq),k)      &
+                         + izzw(iq)*iv(iw(iq),k)      &
+                         + izze(iq)*iv(ie(iq),k)      &
+                         + izzs(iq)*iv(is(iq),k)      &
+                         - irhs(iq,k) )/(ihelm(iq,k)-izz(iq))
         end do  
         do iql = 1,ifull_colour(nc)
           iq = iqx(iql,nc)  
@@ -1315,15 +1277,14 @@ do itr = 1,itr_mg
         end do  
       end do
       !$omp end do nowait
-      !$omp end parallel      
+      !$omp end parallel 
       call bounds_colour_recv(iv,nc,klim=klim)
     end do ! nc (colour) loop
   end do   ! i (itr) loop
  
-  
+  call END_LOG(mgfine_end)
   
   if ( itr==1 ) then
-    call END_LOG(mgsetup_end)  
     do k = 1,kl
       savg(k) = 0.5*(smaxmin_g(k,1)+smaxmin_g(k,2))
       sdif(k) = smaxmin_g(k,1) - smaxmin_g(k,2)
@@ -1332,14 +1293,10 @@ do itr = 1,itr_mg
     ! re-pack colour arrays at fine level to remove offsets
     do nc = 1,maxcolour
       do k = 1,kl  
-        irhs(:,k) = jrhs(:,k) + (ihelm(:,k)-izz(:)-izzn(:)-izzs(:)-izze(:)-izzw(:))*savg(k)
-        do iql = 1,ifull_colour(nc)
-          rhsc(iql,k,nc) = irhs(iqx(iql,nc),k)
-        end do      
+        irhs(:,k) = jrhs(:,k) + (ihelm(:,k)-izz(:)-izzn(:)-izzs(:)-izze(:)-izzw(:))*savg(k)  
       end do ! k loop
     end do 
   else
-    call END_LOG(mgfine_end)    
     ! test for convergence.  Test lags by one iteration, due to combining
     ! multi-grid and convergence communications.
     knew = klim
@@ -1370,13 +1327,15 @@ if ( myid==0 ) then
 end if
 
 deallocate( rhs )
-deallocate( vv )
+deallocate( v )
 deallocate( helm )
+deallocate( w )
 
 call END_LOG(helm_end)
 
 return
 end subroutine mghelm
+
 
 ! This version of the geometric multigrid solver is for the ocean and ice
 subroutine mgmlo(neta,ipice,iyy,iyyn,iyys,iyye,iyyw,                   &
@@ -1407,10 +1366,6 @@ real, dimension(ifull), intent(in) :: iyy, iyyn, iyys, iyye, iyyw
 real, dimension(ifull+iextra,2) :: dumc
 real, dimension(ifull+iextra,2) :: vduma
 real, dimension(ifull,2) :: dumc_n, dumc_s, dumc_e, dumc_w
-real, dimension(ifull_maxcolour,maxcolour) :: rhsc, rhscice, ddc, eec, ipmaxc
-real, dimension(ifull_maxcolour,maxcolour) :: zzhhc, zznc, zzsc, zzec, zzwc
-real, dimension(ifull_maxcolour,maxcolour) :: zzcice, zzncice, zzscice, zzecice, zzwcice
-real, dimension(ifull_maxcolour,maxcolour) :: yyc, yync, yysc, yyec, yywc
 real, dimension(mg_maxsize,2,gmax+1) :: v
 real, dimension(mg_maxsize,2:gmax+1) :: zz, zzn, zzs, zze, zzw
 real, dimension(mg_maxsize,2:gmax+1) :: yyn, yys, yye, yyw, yyz
@@ -1453,48 +1408,16 @@ dumc = 0.
 dsolmax = 0.
 dsolmax_g = 0.
 
+! solver requires bounds to be updated
 dumc(1:ifull,1) = neta(1:ifull)
 dumc(1:ifull,2) = ipice(1:ifull)
-call bounds_send(dumc(:,1:2))
-
-do nc = 1,maxcolour
-  do iql = 1,ifull_colour(nc)
-    iq = iqx(iql,nc)  
-    yyc(iql,nc)      = iyy(iq)
-    yync(iql,nc)     = iyyn(iq)
-    yysc(iql,nc)     = iyys(iq)
-    yyec(iql,nc)     = iyye(iq)
-    yywc(iql,nc)     = iyyw(iq)
-    zzhhc(iql,nc)    = izz(iq,1) + ihh(iq)
-    zznc(iql,nc)     = izzn(iq,1)
-    zzsc(iql,nc)     = izzs(iq,1)
-    zzec(iql,nc)     = izze(iq,1)
-    zzwc(iql,nc)     = izzw(iq,1)
-    rhsc(iql,nc)     = irhs(iq,1)
-    zzcice(iql,nc)   = izz(iq,2)
-    zzncice(iql,nc)  = izzn(iq,2)
-    zzscice(iql,nc)  = izzs(iq,2)
-    zzecice(iql,nc)  = izze(iq,2)
-    zzwcice(iql,nc)  = izzw(iq,2)
-    rhscice(iql,nc)  = irhs(iq,2)
-    ddc(iql,nc)      = dd(iq)
-    eec(iql,nc)      = ee(iq)
-    ipmaxc(iql,nc)   = ipmax(iq)
-  end do  
-end do
-
-! solver requires bounds to be updated
-call bounds_recv(dumc(:,1:2))
+call bounds(dumc(:,1:2))
 
 
 ! Main loop
 do itr = 1,itr_mgice
    
-  if ( itr==1 ) then  
-    call START_LOG(mgsetup_begin)
-  else
-    call START_LOG(mgfine_begin)
-  end if  
+  call START_LOG(mgfine_begin)
     
   do i = 1,itrbgn
       
@@ -1509,37 +1432,37 @@ do itr = 1,itr_mgice
       ! ocean
       do iql = 1,ifull_colour(nc)  
         iq = iqx(iql,nc)  
-        dumc_n(iql,1) = dumc(iqnx(iql,nc),1)
-        dumc_s(iql,1) = dumc(iqsx(iql,nc),1)
-        dumc_e(iql,1) = dumc(iqex(iql,nc),1)
-        dumc_w(iql,1) = dumc(iqwx(iql,nc),1)
+        dumc_n(iq,1) = dumc(in(iq),1)
+        dumc_s(iq,1) = dumc(is(iq),1)
+        dumc_e(iq,1) = dumc(ie(iq),1)
+        dumc_w(iq,1) = dumc(iw(iq),1)
       end do  
       do iql = 1,ifull_colour_border(nc)
         iq = iqx(iql,nc)  
-        bu = yync(iql,nc)*dumc_n(iql,1) + yysc(iql,nc)*dumc_s(iql,1) &
-           + yyec(iql,nc)*dumc_e(iql,1) + yywc(iql,nc)*dumc_w(iql,1) &
-           + zzhhc(iql,nc)
-        cu = zznc(iql,nc)*dumc_n(iql,1) + zzsc(iql,nc)*dumc_s(iql,1) &
-           + zzec(iql,nc)*dumc_e(iql,1) + zzwc(iql,nc)*dumc_w(iql,1) &
-           - rhsc(iql,nc)   
-        dumc(iq,1) = eec(iql,nc)*max( -ddc(iql,nc),                  &
-           -2.*cu/(bu+sqrt(max(bu**2-4.*yyc(iql,nc)*cu,0.01))) )
+        bu = iyyn(iq)*dumc_n(iq,1) + iyys(iq)*dumc_s(iq,1) &
+           + iyye(iq)*dumc_e(iq,1) + iyyw(iq)*dumc_w(iq,1) &
+           + izz(iq,1) + ihh(iq)
+        cu = izzn(iq,1)*dumc_n(iq,1) + izzs(iq,1)*dumc_s(iq,1) &
+           + izze(iq,1)*dumc_e(iq,1) + izzw(iq,1)*dumc_w(iq,1) &
+           - irhs(iq,1)   
+        dumc(iq,1) = ee(iq)*max( -dd(iq),        &
+           -2.*cu/(bu+sqrt(max(bu**2-4.*iyy(iq)*cu,0.01))) )
       end do
         
       ! ice (cavitating fluid)
       do iql = 1,ifull_colour(nc)  
         iq = iqx(iql,nc)  
-        dumc_n(iql,2) = dumc(iqnx(iql,nc),2)
-        dumc_s(iql,2) = dumc(iqsx(iql,nc),2)
-        dumc_e(iql,2) = dumc(iqex(iql,nc),2)
-        dumc_w(iql,2) = dumc(iqwx(iql,nc),2)
+        dumc_n(iq,2) = dumc(in(iq),2)
+        dumc_s(iq,2) = dumc(is(iq),2)
+        dumc_e(iq,2) = dumc(ie(iq),2)
+        dumc_w(iq,2) = dumc(iw(iq),2)
       end do  
       do iql = 1,ifull_colour_border(nc)
         iq = iqx(iql,nc)  
-        dumc(iq,2) = max(0.,min(ipmaxc(iql,nc),                                  &
-           ( -zzncice(iql,nc)*dumc_n(iql,2) - zzscice(iql,nc)*dumc_s(iql,2)      &
-             -zzecice(iql,nc)*dumc_e(iql,2) - zzwcice(iql,nc)*dumc_w(iql,2)      &
-            + rhscice(iql,nc) ) / zzcice(iql,nc) ))
+        dumc(iq,2) = max(0.,min(ipmax(iq),                       &
+           ( -izzn(iq,2)*dumc_n(iq,2) - izzs(iq,2)*dumc_s(iq,2)      &
+             -izze(iq,2)*dumc_e(iq,2) - izzw(iq,2)*dumc_w(iq,2)      &
+            + irhs(iq,2) ) / izz(iq,2) ))
       end do  
       
       call bounds_colour_send(dumc(:,1:2),nc)
@@ -1552,24 +1475,24 @@ do itr = 1,itr_mgice
       ! ocean
       do iql = ifull_colour_border(nc)+1,ifull_colour(nc)
         iq = iqx(iql,nc)  
-        bu=yync(iql,nc)*dumc_n(iql,1) + yysc(iql,nc)*dumc_s(iql,1) &
-         + yyec(iql,nc)*dumc_e(iql,1) + yywc(iql,nc)*dumc_w(iql,1) &
-         + zzhhc(iql,nc)
-        cu=zznc(iql,nc)*dumc_n(iql,1)+zzsc(iql,nc)*dumc_s(iql,1)   &
-          +zzec(iql,nc)*dumc_e(iql,1)+zzwc(iql,nc)*dumc_w(iql,1)   &
-          -rhsc(iql,nc)
-        dumc(iq,1) = eec(iql,nc)*max( -ddc(iql,nc),                &
-           -2.*cu/(bu+sqrt(max(bu**2-4.*yyc(iql,nc)*cu,0.01))) )
+        bu=iyyn(iq)*dumc_n(iq,1) + iyys(iq)*dumc_s(iq,1) &
+         + iyye(iq)*dumc_e(iq,1) + iyyw(iq)*dumc_w(iq,1) &
+         + izz(iq,1)+ ihh(iq)
+        cu=izzn(iq,1)*dumc_n(iq,1)+izzs(iq,1)*dumc_s(iq,1)   &
+          +izze(iq,1)*dumc_e(iq,1)+izzw(iq,1)*dumc_w(iq,1)   &
+          -irhs(iq,1)
+        dumc(iq,1) = ee(iq)*max( -dd(iq),      &
+           -2.*cu/(bu+sqrt(max(bu**2-4.*iyy(iq)*cu,0.01))) )
       end do
-        
+
       !$omp section
       ! ice (cavitating fluid)
       do iql = ifull_colour_border(nc)+1,ifull_colour(nc)
         iq = iqx(iql,nc)  
-        dumc(iq,2) = max(0.,min(ipmaxc(iql,nc),                                  &
-           ( -zzncice(iql,nc)*dumc_n(iql,2) - zzscice(iql,nc)*dumc_s(iql,2)      &
-             -zzecice(iql,nc)*dumc_e(iql,2) - zzwcice(iql,nc)*dumc_w(iql,2)      &
-            + rhscice(iql,nc) ) / zzcice(iql,nc) ))
+        dumc(iq,2) = max(0.,min(ipmax(iq),                       &
+           ( -izzn(iq,2)*dumc_n(iq,2) - izzs(iq,2)*dumc_s(iq,2)      &
+             -izze(iq,2)*dumc_e(iq,2) - izzw(iq,2)*dumc_w(iq,2)      &
+            + irhs(iq,2) ) / izz(iq,2) ))
       end do  
       
       !$omp end parallel sections
@@ -1631,22 +1554,20 @@ do itr = 1,itr_mgice
   else
     ! For when the inital grid cannot be upscaled
     call mgcollect(1,w(:,1:8),dsolmax_g(1:8))      
-    call END_LOG(mgfine_end)
   end if
     
+  
+  call END_LOG(mgfine_end)
   
   
   if ( mg_maxlevel_local>0 ) then
   
-    if ( itr>1 ) then  
-      call START_LOG(mgfine_begin)
-    end if  
-
-    ng4 = mg(1)%ifull_fine
-    
+    call START_LOG(mgfine_begin)  
+  
     ! restriction
     ! (since this always operates within a panel, then ine = ien is always true)
-    rhs(1:ng4,2)=0.25*(w(mg(1)%fine(1:ng4)  ,1)+w(mg(1)%fine_n(1:ng4) ,1)        &
+    ng4 = mg(1)%ifull_fine
+    rhs(1:ng4,2)=0.25*(w(mg(1)%fine(1:ng4)  ,1)+w(mg(1)%fine_n(1:ng4) ,1)       &
                       +w(mg(1)%fine_e(1:ng4),1)+w(mg(1)%fine_ne(1:ng4),1))
     zz(1:ng4,2) =0.25*dfac*(w(mg(1)%fine(1:ng4)  ,2)+w(mg(1)%fine_n(1:ng4) ,2)   &
                            +w(mg(1)%fine_e(1:ng4),2)+w(mg(1)%fine_ne(1:ng4),2))
@@ -1686,7 +1607,7 @@ do itr = 1,itr_mgice
       zziw(1:ng4,2)=0.25*dfaci*(w(mg(1)%fine(1:ng4)  ,18)+w(mg(1)%fine_n(1:ng4) ,18)  &
                                +w(mg(1)%fine_e(1:ng4),18)+w(mg(1)%fine_ne(1:ng4),18))
     end if
-    
+
     ! merge grids if insufficent points on this processor
     if ( mg(2)%merge_len>1 ) then
       w(1:ng4,1) = rhs(1:ng4,2)
@@ -1737,13 +1658,10 @@ do itr = 1,itr_mgice
       end if  
     end if
     
-    
-    if ( itr>1 ) then
-      call END_LOG(mgfine_end)
-      call START_LOG(mgup_begin)
-    end if  
+    call END_LOG(mgfine_end)
 
-    
+    call START_LOG(mgup_begin)
+
     ! upscale grid
     do g = 2,gmax
   
@@ -1782,7 +1700,6 @@ do itr = 1,itr_mgice
                        + rhsi(iq,g) ) / zzi(iq,g)
         end do
         v(1:ng,2,g) = vnew(1:ng)
-        
         call mgbounds(g,v(:,1:2,g))
       end do
     
@@ -1846,6 +1763,7 @@ do itr = 1,itr_mgice
                        +ws(mg(g)%fine_e(iq),1)+ws(mg(g)%fine_ne(iq),1))
       end do  
  
+      
       ! ice residual
       do iq = 1,ng
         ws(iq,2) = -zzin(iq,g)*v(mg(g)%in(iq),2,g)-zzis(iq,g)*v(mg(g)%is(iq),2,g) &
@@ -1915,16 +1833,12 @@ do itr = 1,itr_mgice
       
     end do
 
-    if ( itr>1 ) then
-      call END_LOG(mgup_end)
-    end if  
+    call END_LOG(mgup_end)
 
     ! solve coarse grid    
     if ( mg_maxlevel==mg_maxlevel_local ) then
 
-      if ( itr>1 ) then  
-        call START_LOG(mgcoarse_begin)
-      end if  
+      call START_LOG(mgcoarse_begin)  
     
       g = mg_maxlevel
       ng = mg(g)%ifull
@@ -1935,46 +1849,48 @@ do itr = 1,itr_mgice
       do itrc = 1,itr_mgice
         ! store previous guess for convegence test
         ws(1:ng,1:2) = v(1:ng,1:2,g)
-
-        ! ocean
         do nc = 1,maxcolour
-          do iql = 1,mg_ifull_maxcolour  
-            iq = col_iq(iql,nc)  
+        
+          ! ocean
+          do iql = 1,mg(g)%ifull_colour(nc)  
+            iq = mg(g)%iqx(iql,nc)  
             bu = yyn(iq,g)*v(mg(g)%in(iq),1,g) + yys(iq,g)*v(mg(g)%is(iq),1,g) &
                + yye(iq,g)*v(mg(g)%ie(iq),1,g) + yyw(iq,g)*v(mg(g)%iw(iq),1,g) &
                + zz(iq,g) + hh(iq,g)
             cu = zzn(iq,g)*v(mg(g)%in(iq),1,g) + zzs(iq,g)*v(mg(g)%is(iq),1,g) &
                + zze(iq,g)*v(mg(g)%ie(iq),1,g) + zzw(iq,g)*v(mg(g)%iw(iq),1,g) &
                - rhs(iq,g)
-            v(iq,1,g) = -2.*cu/(bu+sqrt(max(bu**2-4.*yyz(iq,g)*cu,0.01))) 
+            vnew(iq) = -2.*cu/(bu+sqrt(max(bu**2-4.*yyz(iq,g)*cu,0.01))) 
           end do  
-        end do  
+          do iql = 1,mg(g)%ifull_colour(nc)  
+            iq = mg(g)%iqx(iql,nc)  
+            v(iq,1,g) = vnew(iq) 
+          end do  
       
-        ! ice
-        do nc = 1,maxcolour
-          do iql = 1,mg_ifull_maxcolour  
-            iq = col_iq(iql,nc)
-            v(iq,2,g) = ( - zzin(iq,g)*v(mg(g)%in(iq),2,g) - zzis(iq,g)*v(mg(g)%is(iq),2,g)     &
-                          - zzie(iq,g)*v(mg(g)%ie(iq),2,g) - zziw(iq,g)*v(mg(g)%iw(iq),2,g)     &
-                          + rhsi(iq,g) ) / zzi(iq,g)
+          ! ice
+          do iql = 1,mg(g)%ifull_colour(nc)  
+            iq = mg(g)%iqx(iql,nc)
+            vnew(iq) = ( - zzin(iq,g)*v(mg(g)%in(iq),2,g) - zzis(iq,g)*v(mg(g)%is(iq),2,g)     &
+                         - zzie(iq,g)*v(mg(g)%ie(iq),2,g) - zziw(iq,g)*v(mg(g)%iw(iq),2,g)     &
+                         + rhsi(iq,g) ) / zzi(iq,g)
           end do
+          do iql = 1,mg(g)%ifull_colour(nc)  
+            iq = mg(g)%iqx(iql,nc)  
+            v(iq,2,g) = vnew(iq)
+          end do
+          
         end do
-        
         ! test for convergence
         dsolmax(1:2) = maxval( abs( v(1:ng,1:2,g) - ws(1:ng,1:2) ) )
         if ( dsolmax(1)<tol .and. dsolmax(2)<itol ) exit
       end do
       
-      if ( itr>1 ) then
-        call END_LOG(mgcoarse_end)
-      end if  
+      call END_LOG(mgcoarse_end)
       
     end if
   
     
-    if ( itr>1 ) then
-      call START_LOG(mgdown_begin)
-    end if  
+    call START_LOG(mgdown_begin)
     
     ! downscale grid
     do g = gmax,2,-1
@@ -2002,7 +1918,7 @@ do itr = 1,itr_mgice
       v(1:ng,1:2,g) = v(1:ng,1:2,g) + ws(1:ng,1:2)
 
       do i = 1,itrend
-        call mgbounds(g,v(:,1:2,g))
+        call mgbounds(g,v(:,1:2,g))  
         ! ocean - post smoothing
         do iq = 1,ng
           bu = yyn(iq,g)*v(mg(g)%in(iq),1,g)+yys(iq,g)*v(mg(g)%is(iq),1,g) &
@@ -2044,16 +1960,12 @@ do itr = 1,itr_mgice
       end do  
     end do  
     
-    if ( itr>1 ) then
-      call END_LOG(mgdown_end)
-    end if  
+    call END_LOG(mgdown_end)
     
   end if
 
   
-  if ( itr>1 ) then
-    call START_LOG(mgfine_begin)
-  end if  
+  call START_LOG(mgfine_begin)
 
   vduma = 0.
   if ( mg(1)%merge_len>1 ) then
@@ -2094,37 +2006,37 @@ do itr = 1,itr_mgice
       ! ocean
       do iql = 1,ifull_colour(nc)  
         iq = iqx(iql,nc)  
-        dumc_n(iql,1) = dumc(iqnx(iql,nc),1)
-        dumc_s(iql,1) = dumc(iqsx(iql,nc),1)
-        dumc_e(iql,1) = dumc(iqex(iql,nc),1)
-        dumc_w(iql,1) = dumc(iqwx(iql,nc),1)
+        dumc_n(iq,1) = dumc(in(iq),1)
+        dumc_s(iq,1) = dumc(is(iq),1)
+        dumc_e(iq,1) = dumc(ie(iq),1)
+        dumc_w(iq,1) = dumc(iw(iq),1)
       end do  
       do iql = 1,ifull_colour_border(nc)
         iq = iqx(iql,nc)  
-        bu=yync(iql,nc)*dumc_n(iql,1)+yysc(iql,nc)*dumc_s(iql,1)      &
-          +yyec(iql,nc)*dumc_e(iql,1)+yywc(iql,nc)*dumc_w(iql,1)      &
-          +zzhhc(iql,nc)
-        cu=zznc(iql,nc)*dumc_n(iql,1)+zzsc(iql,nc)*dumc_s(iql,1)      &
-          +zzec(iql,nc)*dumc_e(iql,1)+zzwc(iql,nc)*dumc_w(iql,1)      &
-          -rhsc(iql,nc)    
-        dumc(iq,1) = eec(iql,nc)*max( -ddc(iql,nc),                   &
-           -2.*cu/(bu+sqrt(max(bu**2-4.*yyc(iql,nc)*cu,0.01))) )
+        bu=iyyn(iq)*dumc_n(iq,1)+iyys(iq)*dumc_s(iq,1)      &
+          +iyye(iq)*dumc_e(iq,1)+iyyw(iq)*dumc_w(iq,1)      &
+          +izz(iq,1)+ihh(iq)
+        cu=izzn(iq,1)*dumc_n(iq,1)+izzs(iq,1)*dumc_s(iq,1)      &
+          +izze(iq,1)*dumc_e(iq,1)+izzw(iq,1)*dumc_w(iq,1)      &
+          -irhs(iq,1)    
+        dumc(iq,1) = ee(iq)*max( -dd(iq),         &
+           -2.*cu/(bu+sqrt(max(bu**2-4.*iyy(iq)*cu,0.01))) )
       end do  
 
       ! ice (cavitating fluid)
       do iql = 1,ifull_colour(nc)  
         iq = iqx(iql,nc)  
-        dumc_n(iql,2) = dumc(iqnx(iql,nc),2)
-        dumc_s(iql,2) = dumc(iqsx(iql,nc),2)
-        dumc_e(iql,2) = dumc(iqex(iql,nc),2)
-        dumc_w(iql,2) = dumc(iqwx(iql,nc),2)
+        dumc_n(iq,2) = dumc(in(iq),2)
+        dumc_s(iq,2) = dumc(is(iq),2)
+        dumc_e(iq,2) = dumc(ie(iq),2)
+        dumc_w(iq,2) = dumc(iw(iq),2)
       end do  
       do iql = 1,ifull_colour_border(nc)
         iq = iqx(iql,nc)  
-        dumc(iq,2) = max(0.,min(ipmaxc(iql,nc),                                  &
-           ( -zzncice(iql,nc)*dumc_n(iql,2) - zzscice(iql,nc)*dumc_s(iql,2)      &
-             -zzecice(iql,nc)*dumc_e(iql,2) - zzwcice(iql,nc)*dumc_w(iql,2)      &
-            + rhscice(iql,nc) ) / zzcice(iql,nc) ))
+        dumc(iq,2) = max(0.,min(ipmax(iq),                           &
+           ( -izzn(iq,2)*dumc_n(iq,2) - izzs(iq,2)*dumc_s(iq,2)      &
+             -izze(iq,2)*dumc_e(iq,2) - izzw(iq,2)*dumc_w(iq,2)      &
+            + irhs(iq,2) ) / izz(iq,2) ))
       end do  
             
       call bounds_colour_send(dumc,nc)
@@ -2137,24 +2049,24 @@ do itr = 1,itr_mgice
       ! ocean
       do iql = ifull_colour_border(nc) + 1,ifull_colour(nc)
         iq = iqx(iql,nc)  
-        bu=yync(iql,nc)*dumc_n(iql,1)+yysc(iql,nc)*dumc_s(iql,1)      &
-          +yyec(iql,nc)*dumc_e(iql,1)+yywc(iql,nc)*dumc_w(iql,1)      &
-          +zzhhc(iql,nc)
-        cu=zznc(iql,nc)*dumc_n(iql,1)+zzsc(iql,nc)*dumc_s(iql,1)      &
-          +zzec(iql,nc)*dumc_e(iql,1)+zzwc(iql,nc)*dumc_w(iql,1)      &
-          -rhsc(iql,nc)   
-        dumc(iq,1) = eec(iql,nc)*max( -ddc(iql,nc),                   &
-           -2.*cu/(bu+sqrt(max(bu**2-4.*yyc(iql,nc)*cu,0.01))) )
+        bu=iyyn(iq)*dumc_n(iq,1)+iyys(iq)*dumc_s(iq,1)      &
+          +iyye(iq)*dumc_e(iq,1)+iyyw(iq)*dumc_w(iq,1)      &
+          +izz(iq,1)+ihh(iq)
+        cu=izzn(iq,1)*dumc_n(iq,1)+izzs(iq,1)*dumc_s(iq,1)      &
+          +izze(iq,1)*dumc_e(iq,1)+izzw(iq,1)*dumc_w(iq,1)      &
+          -irhs(iq,1)   
+        dumc(iq,1) = ee(iq)*max( -dd(iq),         &
+           -2.*cu/(bu+sqrt(max(bu**2-4.*iyy(iq)*cu,0.01))) )
       end do
  
       !$omp section
       ! ice (cavitating fluid)
       do iql = ifull_colour_border(nc) + 1,ifull_colour(nc)
         iq = iqx(iql,nc)  
-        dumc(iq,2) = max(0.,min(ipmaxc(iql,nc),                                  &
-           ( -zzncice(iql,nc)*dumc_n(iql,2) - zzscice(iql,nc)*dumc_s(iql,2)      &
-             -zzecice(iql,nc)*dumc_e(iql,2) - zzwcice(iql,nc)*dumc_w(iql,2)      &
-            + rhscice(iql,nc) ) / zzcice(iql,nc) ))
+        dumc(iq,2) = max(0.,min(ipmax(iq),                           &
+           ( -izzn(iq,2)*dumc_n(iq,2) - izzs(iq,2)*dumc_s(iq,2)      &
+             -izze(iq,2)*dumc_e(iq,2) - izzw(iq,2)*dumc_w(iq,2)      &
+            + irhs(iq,2) ) / izz(iq,2) ))
       end do
       
       !$omp end parallel sections
@@ -2164,15 +2076,13 @@ do itr = 1,itr_mgice
     end do
   end do
     
-  
-  if ( itr==1 ) then
-    call END_LOG(mgsetup_end)
-  else
-    call END_LOG(mgfine_end)
+  call END_LOG(mgfine_end)
+ 
+  if ( itr>1 ) then
     ! test for convergence
     if ( dsolmax_g(1)<tol .and. dsolmax_g(2)<itol ) exit
-  end if  
-   
+  end if
+  
 end do
 
 neta(1:ifull+iextra)  = dumc(1:ifull+iextra,1)
@@ -2186,6 +2096,7 @@ call END_LOG(waterhelm_end)
 
 return
 end subroutine mgmlo
+
 
 subroutine optmx(il,schmidt,dt,phibar,accel)
    
@@ -3022,10 +2933,10 @@ end subroutine optmx
 ! Initialise multi-grid arrays
 subroutine mgsor_init
 
-use atmosphere_arrays_m
 use cc_mpi
 use newmpar_m
 use parm_m
+use parmdyn_m
 
 implicit none
 
@@ -3114,18 +3025,18 @@ do g = 1,mg_maxlevel
       end if
       
       ! check for gather16 which has larger messages but less parallel calculations
-      !if ( mod(mxpr,4)==0 .and. mod(mypr,4)==0 .and. g<mg_maxlevel-1 ) then
-      !  mg(g)%merge_len = 16
-      !  mg(g)%merge_row = 4
-      !  mg(g)%nmax = 16
-      !  mxpr = mxpr/4
-      !  mypr = mypr/4
-      !  mipan = 4*mipan
-      !  mjpan = 4*mjpan
-      !  if ( myid==0 ) then
-      !    write(6,*) "-> Multi-grid gather16 at level          ",g,mipan,mjpan
-      !  end if
-      !else    
+      if ( mod(mxpr,4)==0 .and. mod(mypr,4)==0 .and. g<mg_maxlevel-1 ) then
+        mg(g)%merge_len = 16
+        mg(g)%merge_row = 4
+        mg(g)%nmax = 16
+        mxpr = mxpr/4
+        mypr = mypr/4
+        mipan = 4*mipan
+        mjpan = 4*mjpan
+        if ( myid==0 ) then
+          write(6,*) "-> Multi-grid gather16 at level          ",g,mipan,mjpan
+        end if
+      else    
         mg(g)%merge_len = 4
         mg(g)%merge_row = 2
         mg(g)%nmax = 4
@@ -3136,7 +3047,7 @@ do g = 1,mg_maxlevel
         if ( myid==0 ) then
           write(6,*) "-> Multi-grid gather4 at level           ",g,mipan,mjpan
         end if
-      !end if  
+      end if  
 
       allocate( mg(g)%merge_list(mg(g)%merge_len) )
       
@@ -3331,6 +3242,8 @@ do g = 1,mg_maxlevel
   
   np = mg(g)%ifull
   allocate( mg(g)%in(np), mg(g)%ie(np), mg(g)%is(np), mg(g)%iw(np) )
+  !allocate( mg(g)%ine(np), mg(g)%ien(np), mg(g)%inw(np), mg(g)%iwn(np) )
+  !allocate( mg(g)%ise(np), mg(g)%ies(np), mg(g)%isw(np), mg(g)%iws(np) )
   
   call mg_index(g,mil_g,mipan,mjpan)
 
@@ -3423,6 +3336,9 @@ do g = 1,mg_maxlevel
   ! free some memory
   if ( g>=gmax+2 ) then
     deallocate( mg(g)%in, mg(g)%ie, mg(g)%is, mg(g)%iw )
+    !deallocate( mg(g)%ine, mg(g)%ien, mg(g)%inw, mg(g)%iwn )
+    !deallocate( mg(g)%ise, mg(g)%ies, mg(g)%isw, mg(g)%iws )
+    deallocate( mg(g)%ifull_colour, mg(g)%iqx )
   end if
   
 end do
@@ -3451,7 +3367,7 @@ use newmpar_m
 
 implicit none
 
-integer g, ng
+integer g, np
 real, dimension(ifull), intent(in) :: zz, zzn, zze, zzw, zzs
 real, dimension(mg_maxsize,5) :: dum
 
@@ -3466,46 +3382,47 @@ end if
 
 if ( zzfirst ) then
   do g = 1,gmax+1
-    ng = mg(g)%ifull
-    allocate( mg(g)%zzn(ng), mg(g)%zze(ng), mg(g)%zzs(ng),mg(g)%zzw(ng), mg(g)%zz(ng) )
+    np = mg(g)%ifull
+    allocate( mg(g)%zzn(np),mg(g)%zze(np), mg(g)%zzs(np),mg(g)%zzw(np),mg(g)%zz(np) )
   end do
   zzfirst = .false.
 end if
 
-
+! no need for bounds call as all indices lie within this processor
 g = 1
+
 dum(1:ifull,1) = zzn(1:ifull)
 dum(1:ifull,2) = zzs(1:ifull)
 dum(1:ifull,3) = zze(1:ifull)
 dum(1:ifull,4) = zzw(1:ifull)
 dum(1:ifull,5) = zz(1:ifull)
 call mgcollect(1,dum)
-ng = mg(1)%ifull
-mg(1)%zzn(1:ng) = dum(1:ng,1)
-mg(1)%zzs(1:ng) = dum(1:ng,2)
-mg(1)%zze(1:ng) = dum(1:ng,3)
-mg(1)%zzw(1:ng) = dum(1:ng,4)
-mg(1)%zz(1:ng)  = dum(1:ng,5)
+np = mg(1)%ifull
+mg(1)%zzn(1:np) = dum(1:np,1)
+mg(1)%zzs(1:np) = dum(1:np,2)
+mg(1)%zze(1:np) = dum(1:np,3)
+mg(1)%zzw(1:np) = dum(1:np,4)
+mg(1)%zz(1:np)  = dum(1:np,5)
 
 do g = 2,gmax+1
-  ng = mg(g-1)%ifull_fine
-  dum(1:ng,1) = 0.25*dfac*(mg(g-1)%zzn(mg(g-1)%fine(1:ng)  )+mg(g-1)%zzn(mg(g-1)%fine_n(1:ng)) &
-                          +mg(g-1)%zzn(mg(g-1)%fine_e(1:ng))+mg(g-1)%zzn(mg(g-1)%fine_ne(1:ng)))
-  dum(1:ng,2) = 0.25*dfac*(mg(g-1)%zzs(mg(g-1)%fine(1:ng)  )+mg(g-1)%zzs(mg(g-1)%fine_n(1:ng)) &
-                          +mg(g-1)%zzs(mg(g-1)%fine_e(1:ng))+mg(g-1)%zzs(mg(g-1)%fine_ne(1:ng)))
-  dum(1:ng,3) = 0.25*dfac*(mg(g-1)%zze(mg(g-1)%fine(1:ng)  )+mg(g-1)%zze(mg(g-1)%fine_n(1:ng)) &
-                          +mg(g-1)%zze(mg(g-1)%fine_e(1:ng))+mg(g-1)%zze(mg(g-1)%fine_ne(1:ng)))
-  dum(1:ng,4) = 0.25*dfac*(mg(g-1)%zzw(mg(g-1)%fine(1:ng)  )+mg(g-1)%zzw(mg(g-1)%fine_n(1:ng)) &
-                          +mg(g-1)%zzw(mg(g-1)%fine_e(1:ng))+mg(g-1)%zzw(mg(g-1)%fine_ne(1:ng)))
-  dum(1:ng,5) = 0.25*dfac*(mg(g-1)%zz(mg(g-1)%fine(1:ng)  ) +mg(g-1)%zz(mg(g-1)%fine_n(1:ng))  &
-                          +mg(g-1)%zz(mg(g-1)%fine_e(1:ng)) +mg(g-1)%zz(mg(g-1)%fine_ne(1:ng)))
+  np = mg(g-1)%ifull_fine
+  dum(1:np,1) = 0.25*dfac*(mg(g-1)%zzn(mg(g-1)%fine(1:np)  )+mg(g-1)%zzn(mg(g-1)%fine_n(1:np)) &
+                          +mg(g-1)%zzn(mg(g-1)%fine_e(1:np))+mg(g-1)%zzn(mg(g-1)%fine_ne(1:np)))
+  dum(1:np,2) = 0.25*dfac*(mg(g-1)%zzs(mg(g-1)%fine(1:np)  )+mg(g-1)%zzs(mg(g-1)%fine_n(1:np)) &
+                          +mg(g-1)%zzs(mg(g-1)%fine_e(1:np))+mg(g-1)%zzs(mg(g-1)%fine_ne(1:np)))
+  dum(1:np,3) = 0.25*dfac*(mg(g-1)%zze(mg(g-1)%fine(1:np)  )+mg(g-1)%zze(mg(g-1)%fine_n(1:np)) &
+                          +mg(g-1)%zze(mg(g-1)%fine_e(1:np))+mg(g-1)%zze(mg(g-1)%fine_ne(1:np)))
+  dum(1:np,4) = 0.25*dfac*(mg(g-1)%zzw(mg(g-1)%fine(1:np)  )+mg(g-1)%zzw(mg(g-1)%fine_n(1:np)) &
+                          +mg(g-1)%zzw(mg(g-1)%fine_e(1:np))+mg(g-1)%zzw(mg(g-1)%fine_ne(1:np)))
+  dum(1:np,5) = 0.25*dfac*(mg(g-1)%zz(mg(g-1)%fine(1:np)  ) +mg(g-1)%zz(mg(g-1)%fine_n(1:np))  &
+                          +mg(g-1)%zz(mg(g-1)%fine_e(1:np)) +mg(g-1)%zz(mg(g-1)%fine_ne(1:np)))
   call mgcollect(g,dum)
-  ng = mg(g)%ifull
-  mg(g)%zzn(1:ng) = dum(1:ng,1)
-  mg(g)%zzs(1:ng) = dum(1:ng,2)
-  mg(g)%zze(1:ng) = dum(1:ng,3)
-  mg(g)%zzw(1:ng) = dum(1:ng,4)
-  mg(g)%zz(1:ng)  = dum(1:ng,5)
+  np = mg(g)%ifull
+  mg(g)%zzn(1:np) = dum(1:np,1)
+  mg(g)%zzs(1:np) = dum(1:np,2)
+  mg(g)%zze(1:np) = dum(1:np,3)
+  mg(g)%zzw(1:np) = dum(1:np,4)
+  mg(g)%zz(1:np)  = dum(1:np,5)
 end do
 
 return

@@ -1169,7 +1169,7 @@ end if ! (nested==0.or.(nested==1.and.nud_q/=0).or.nested==3)
 if ( abs(nmlo)>=1 .and. abs(nmlo)<=9 .and. nested/=3 ) then
   ! defalt values
   do k = 1,ol
-    call mloexpdep(0,depth,k,0,ifull,imax)
+    call mloexpdep(0,depth,k,0)
     ! This polynomial fit is from MOM3, based on Levitus
     where (depth(:)<2000.)
       mlodwn(1:ifull,k,1) = 18.4231944       &
@@ -1611,19 +1611,19 @@ if ( nested/=1 .and. nested/=3 ) then
   if ( abs(nmlo)>=1 .and. abs(nmlo)<=9 ) then
     if ( mloice_found ) then
       call fillhist4('tggsn',udum6(:,1:4),land_a,fill_land)
-      call mloimpice("tsurf",udum6(:,1),0,ifull,imax)
-      call mloimpice("temp0",udum6(:,2),0,ifull,imax)
-      call mloimpice("temp1",udum6(:,3),0,ifull,imax)
-      call mloimpice("temp2",udum6(:,4),0,ifull,imax)
-      call mloimpice("fracice",fracice_l,0,ifull,imax)
-      call mloimpice("thick",sicedep_l,0,ifull,imax)
+      call mloimpice("tsurf",udum6(:,1),0)
+      call mloimpice("temp0",udum6(:,2),0)
+      call mloimpice("temp1",udum6(:,3),0)
+      call mloimpice("temp2",udum6(:,4),0)
+      call mloimpice("fracice",fracice_l,0)
+      call mloimpice("thick",sicedep_l,0)
       duma = snowd_l(1:ifull)*1.e-3
-      call mloimpice("snowd",duma,0,ifull,imax)
+      call mloimpice("snowd",duma,0)
       call fillhist1('sto',duma,land_a,fill_land)
-      call mloimpice("store",duma,0,ifull,imax)
+      call mloimpice("store",duma,0)
       call fillhistuv1o('uic','vic',udum6(:,1),udum6(:,2),land_a,fill_land)
-      call mloimpice("u",udum6(:,1),0,ifull,imax)
-      call mloimpice("v",udum6(:,2),0,ifull,imax)      
+      call mloimpice("u",udum6(:,1),0)
+      call mloimpice("v",udum6(:,2),0)      
     end if
   end if
   
@@ -1926,11 +1926,11 @@ if ( nested/=1 .and. nested/=3 ) then
       if ( oclosure==1 ) then
         call fillhist4o('tkeo',oo,land_3d,fill_floor,bathymetry)  
         do k = 1,ol
-          call mloimpturb("tke",oo(:,k),k,0,ifull,imax)
+          call mloimpturb("tke",oo(:,k),k,0)
         end do  
         call fillhist4o('epso',oo,land_3d,fill_floor,bathymetry)
         do k = 1,ol
-          call mloimpturb("eps",oo(:,k),k,0,ifull,imax)
+          call mloimpturb("eps",oo(:,k),k,0)
         end do  
       end if  
     end if  
@@ -2056,13 +2056,13 @@ if ( nested/=1 .and. nested/=3 ) then
       duma = 0.
       if ( lrestart ) then
         call gethist1('old1_uotop',duma)
-        call mloimport("utop",duma,0,0,ifull,imax)
+        call mloimport("utop",duma,0,0)
         call gethist1('old1_votop',duma)
-        call mloimport("vtop",duma,0,0,ifull,imax)
+        call mloimport("vtop",duma,0,0)
         call gethist1('old1_uobot',duma)
-        call mloimport("ubot",duma,0,0,ifull,imax)
+        call mloimport("ubot",duma,0,0)
         call gethist1('old1_vobot',duma)
-        call mloimport("vbot",duma,0,0,ifull,imax)
+        call mloimport("vbot",duma,0,0)
       end if  
     end if    
        
@@ -3039,10 +3039,10 @@ use mlo_ctrl           ! Ocean physics control layer
 use newmpar_m          ! Grid parameters
       
 integer, intent(inout) :: fill_count
-integer ier
+integer ier, k
 real, dimension(:,:), intent(out) :: varout
 real, dimension(:,:), allocatable :: ucc
-real, dimension(ifull,ok) :: u_k
+real, dimension(ifull,ok) :: u_k, gosig_3
 real, dimension(ifull), intent(in) :: bath
 logical, dimension(fwsize,ok), intent(in) :: mask_3d
 character(len=*), intent(in) :: vname
@@ -3061,8 +3061,11 @@ end if ! iotest
 
 ! vertical interpolation
 if ( .not.ocnlvl_test ) then
+  do k = 1,ok
+    gosig_3(:,k) = gosig_1(k)
+  end do
   varout(:,:) = 0.5*(minval(u_k)+maxval(u_k)) ! easier for debuging
-  call mloregrid(ok,gosig_1,bath,u_k,varout,0,ifull,imax,ol) ! should use mode 3 or 4?
+  call mloregrid(ok,gosig_3,bath,u_k,varout,0) ! should use mode 3 or 4?
 else
   varout(1:ifull,:) = u_k(1:ifull,:)  
 end if
@@ -3080,10 +3083,11 @@ use mlo_ctrl           ! Ocean physics control layer
 use newmpar_m          ! Grid parameters
       
 integer, intent(inout) :: fill_count
-integer ier
+integer ier, k
 real, dimension(:,:), intent(out) :: uarout, varout
 real, dimension(:,:), allocatable :: ucc, vcc
 real, dimension(ifull,ok) :: u_k, v_k
+real, dimension(ifull,ok) :: gosig_3
 real, dimension(ifull), intent(in) :: bath
 logical, dimension(fwsize,ok), intent(in) :: mask_a
 character(len=*), intent(in) :: uname, vname
@@ -3105,8 +3109,11 @@ end if ! iotest
 if ( .not.ocnlvl_test ) then
   uarout = 0.
   varout = 0.
-  call mloregrid(ok,gosig_1,bath,u_k,uarout,0,ifull,imax,ol)
-  call mloregrid(ok,gosig_1,bath,v_k,varout,0,ifull,imax,ol)
+  do k = 1,ok
+    gosig_3(:,k) = gosig_1(k)
+  end do
+  call mloregrid(ok,gosig_3,bath,u_k,uarout,0)
+  call mloregrid(ok,gosig_3,bath,v_k,varout,0)
 else
   uarout(1:ifull,:) = u_k(1:ifull,:)
   varout(1:ifull,:) = v_k(1:ifull,:)

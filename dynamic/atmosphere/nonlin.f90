@@ -1,6 +1,6 @@
 ! Conformal Cubic Atmospheric Model
     
-! Copyright 2015-2024 Commonwealth Scientific Industrial Research Organisation (CSIRO)
+! Copyright 2015-2026 Commonwealth Scientific Industrial Research Organisation (CSIRO)
     
 ! This file is part of the Conformal Cubic Atmospheric Model (CCAM)
 !
@@ -315,7 +315,8 @@ end if                     ! (diag)
 
 
 ! Bounds call for unstaggering winds
-call unstaguv(u1=aa,v1=bb,u2=un,v2=vn,uout1=ux,vout1=vx,uout2=un,vout2=vn) ! convert to unstaggered positions
+call unstaguv(aa,bb,ux,vx) ! convert to unstaggered positions
+call unstaguv(un,vn,un,vn) ! convert to unstaggered positions
 
 
 if ( diag ) then

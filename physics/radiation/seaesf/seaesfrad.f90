@@ -282,7 +282,7 @@ do iq_tile = 1,ifull,imax
     end where
   elseif (abs(nmlo)<=9) then
     ! MLO albedo ----------------------------------------------------
-    call mloalb4(istart,imax,coszro2,cuvrf_dir,cuvrf_dif,cirrf_dir,cirrf_dif,0,ifull,imax)
+    call mloalb4(istart,imax,coszro2,cuvrf_dir,cuvrf_dif,cirrf_dir,cirrf_dif,0)
   else
     write(6,*) "ERROR: PCOM albedo is required in seaesfrad"
     call ccmpi_abort(-1)

@@ -24,9 +24,9 @@ module vvel_m
 implicit none
 
 private
-public sdot, dpsldt, wvel
+public sdot,dpsldt, wvel
 public updraft_helicity
-public vvel_init, vvel_end
+public vvel_init,vvel_end
 
 real, dimension(:,:), allocatable, save :: sdot,dpsldt
 real, dimension(:,:), allocatable, save :: wvel
@@ -38,13 +38,13 @@ subroutine vvel_init(ifull,iextra,kl)
 
 implicit none
 
-integer, intent(in) :: ifull,iextra,kl
+integer, intent(in) :: ifull, iextra, kl
 
-allocate( sdot(ifull,kl+1), dpsldt(ifull,kl) )
+allocate(sdot(ifull,kl+1),dpsldt(ifull,kl))
 allocate( wvel(ifull+iextra,kl) )
 allocate( updraft_helicity(ifull) )
-sdot = 0.
-dpsldt = 0.
+sdot=0.
+dpsldt=0.
 wvel = 0.
 updraft_helicity = 0.
 
@@ -55,7 +55,7 @@ subroutine vvel_end
 
 implicit none
 
-deallocate( sdot, dpsldt )
+deallocate(sdot,dpsldt)
 deallocate( wvel )
 deallocate( updraft_helicity )
 

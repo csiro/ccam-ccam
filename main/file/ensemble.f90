@@ -264,16 +264,16 @@ if ( namip==0 ) then  ! namip SSTs/sea-ice take precedence
       call ccmpi_abort(-1)
     end if
     old = cona*tssa + conb*tssb
-    call mloexpmelt(timelt,ifull,imax)
+    call mloexpmelt(timelt)
     timelt = min(timelt,271.2)
     new = (cona*tssa + conb*tssb)*(1.-fraciceb(:)) + timelt*fraciceb(:) - wrtemp
     wgt = dt/real(nud_hrs*3600)
-    call mloexport("temp",old,1,0,ifull,imax)
+    call mloexport("temp",old,1,0)
     delta = new - old
     do k = 1,ol
-      call mloexport("temp",old,k,0,ifull,imax)
+      call mloexport("temp",old,k,0)
       old = wgt*delta + old
-      call mloimport("temp",old,k,0,ifull,imax)
+      call mloimport("temp",old,k,0)
     end do  
   end if ! (nmlo==0) ..else..
 end if   ! (namip==0)

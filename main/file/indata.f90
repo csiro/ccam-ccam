@@ -869,7 +869,7 @@ if ( nmlo/=0 .and. abs(nmlo)<=9 ) then
   elsewhere
     depth = 0.  
   end where
-  call mloinit(ifull,ntiles,ol,depth,f,0)
+  call mloinit(ifull,depth,f,0)
   call mlodyninit
 end if   ! if nmlo/=0 .and. abd(nmlo)<=9
 
@@ -2186,30 +2186,30 @@ call ctrl_sflux_init
 if ( nmlo/=0 .and. abs(nmlo)<=9 ) then
   if ( myid==0 ) write(6,*) 'Importing MLO data'
 
- ! ! Ocean fill
- ! ! This may trigger if there is a change in land-sea mask with the same grid
- ! ! e.g., patching Samoa
- ! do iq = 1,ifull
- !   if ( .not.land(iq) ) then  
- !     if ( mlodwn(iq,1,1)+wrtemp>400. .or. mlodwn(iq,1,2)>100. ) then
- !       write(6,*) "WARN: Repair MLO due to major failure at myid,iq=",myid,iq
- !       ocndwn(iq,2) = 0.
- !       mlodwn(iq,1,1) = 288. - wrtemp
- !       mlodwn(iq,1,2) = 34.72
- !       mlodwn(iq,1,3) = 0.
- !       mlodwn(iq,1,4) = 0.
- !     end if
- !     do k = 2,ol
- !       if ( mlodwn(iq,k,1)+wrtemp>400. .or. mlodwn(iq,k,2)>100. ) then
- !         mlodwn(iq,k,1) = mlodwn(iq,k-1,1)
- !         mlodwn(iq,k,2) = mlodwn(iq,k-1,2)
- !         mlodwn(iq,k,3) = mlodwn(iq,k-1,3)
- !         mlodwn(iq,k,4) = mlodwn(iq,k-1,4)
- !       end if
- !     end do
- !   end if  
- ! end do  
- ! !mlodwn(1:ifull,1:ol,2) = max(mlodwn(1:ifull,1:ol,2),0.)
+  ! Ocean fill
+  ! This may trigger if there is a change in land-sea mask with the same grid
+  ! e.g., patching Samoa
+  do iq = 1,ifull
+    if ( .not.land(iq) ) then  
+      if ( mlodwn(iq,1,1)+wrtemp>400. .or. mlodwn(iq,1,2)>100. ) then
+        write(6,*) "WARN: Repair MLO due to major failure at myid,iq=",myid,iq
+        ocndwn(iq,2) = 0.
+        mlodwn(iq,1,1) = 288. - wrtemp
+        mlodwn(iq,1,2) = 34.72
+        mlodwn(iq,1,3) = 0.
+        mlodwn(iq,1,4) = 0.
+      end if
+      do k = 2,ol
+        if ( mlodwn(iq,k,1)+wrtemp>400. .or. mlodwn(iq,k,2)>100. ) then
+          mlodwn(iq,k,1) = mlodwn(iq,k-1,1)
+          mlodwn(iq,k,2) = mlodwn(iq,k-1,2)
+          mlodwn(iq,k,3) = mlodwn(iq,k-1,3)
+          mlodwn(iq,k,4) = mlodwn(iq,k-1,4)
+        end if
+      end do
+    end if  
+  end do  
+  !mlodwn(1:ifull,1:ol,2) = max(mlodwn(1:ifull,1:ol,2),0.)
 
   if ( .not.lrestart ) then
     ocndwn(:,2) = min( max( ocndwn(:,2), -20.), 20. )
@@ -2217,21 +2217,21 @@ if ( nmlo/=0 .and. abs(nmlo)<=9 ) then
     mlodwn(1:ifull,1:ol,4) = min( max( mlodwn(1:ifull,1:ol,4), -5.), 5. )
   end if
   do k = 1,ol
-    call mloimport("temp",mlodwn(:,k,1),k,0,ifull,imax)
-    call mloimport("sal",mlodwn(:,k,2),k,0,ifull,imax)
-    call mloimport("u",mlodwn(:,k,3),k,0,ifull,imax)
-    call mloimport("v",mlodwn(:,k,4),k,0,ifull,imax)
+    call mloimport("temp",mlodwn(:,k,1),k,0)
+    call mloimport("sal",mlodwn(:,k,2),k,0)
+    call mloimport("u",mlodwn(:,k,3),k,0)
+    call mloimport("v",mlodwn(:,k,4),k,0)
   end do
-  call mloimport("eta",ocndwn(:,2),0,0,ifull,imax)
+  call mloimport("eta",ocndwn(:,2),0,0)
   do k = 1,ms
-    call mloexport("temp",tgg(:,k),k,0,ifull,imax)
+    call mloexport("temp",tgg(:,k),k,0)
     where ( tgg(:,k)<100. )
       tgg(:,k) = tgg(:,k) + wrtemp
     end where    
   end do
-  call mloexpice("tsurf",tggsn(:,1),0,ifull,imax)
-  call mloexpice("temp0",tggsn(:,2),0,ifull,imax)
-  call mloexpice("temp1",tggsn(:,3),0,ifull,imax)
+  call mloexpice("tsurf",tggsn(:,1),0)
+  call mloexpice("temp0",tggsn(:,2),0)
+  call mloexpice("temp1",tggsn(:,3),0)
 end if
       
 

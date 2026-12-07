@@ -56,6 +56,9 @@ module cc_mpi_multigrid
       integer, dimension(:), allocatable :: neighlist
       integer, dimension(:), allocatable :: procmap
       real, dimension(:), allocatable :: zzn, zze, zzs, zzw, zz
+
+      integer, dimension(:), allocatable :: ifull_colour
+      integer, dimension(:,:), allocatable :: iqx
    end type mgtype
    
    type mgbndtype
@@ -548,6 +551,22 @@ contains
          mg(g)%iextra = 0
          mg(g)%neighnum = 0
          allocate ( mg(g)%neighlist(mg(g)%neighnum) )
+
+         ! calculate colours for global level
+         allocate( mg(g)%ifull_colour(maxcolour) )
+         mg(g)%ifull_colour(:) = 0
+         do iq = 1,mfull_g
+            mycol = findcolour(iq,mil_g)
+            mg(g)%ifull_colour(mycol) = mg(g)%ifull_colour(mycol) + 1
+         end do
+         mg(g)%ifull_maxcolour = maxval( mg(g)%ifull_colour(:) )
+         allocate( mg(g)%iqx(mg(g)%ifull_maxcolour,maxcolour) )
+         mg(g)%ifull_colour(:) = 0
+         do iq = 1,mfull_g
+            mycol = findcolour(iq,mil_g)
+            mg(g)%ifull_colour(mycol) = mg(g)%ifull_colour(mycol) + 1
+            mg(g)%iqx(mg(g)%ifull_colour(mycol),mycol) = iq
+         end do
                   
       else
 
@@ -848,6 +867,34 @@ contains
             end if
          end do
          deallocate( dum )
+
+         ! calculate colours per level
+         allocate( mg(g)%ifull_colour(maxcolour) )
+         mg(g)%ifull_colour(:) = 0
+         do n = 1,npan
+            do j = 1,mjpan
+               do i = 1,mipan
+                  iq = i + (j-1)*mipan + (n-1)*mipan*mjpan              ! Local index
+                  iqg = i+mioff + (j+mjoff-1)*mil_g + (n-noff)*mil_g**2 ! Global index
+                  mycol = findcolour(iqg,mil_g)
+                  mg(g)%ifull_colour(mycol) = mg(g)%ifull_colour(mycol) + 1
+               end do
+            end do
+         end do
+         mg(g)%ifull_maxcolour = maxval( mg(g)%ifull_colour(:) )
+         allocate( mg(g)%iqx(mg(g)%ifull_maxcolour,maxcolour) )
+         mg(g)%ifull_colour(:) = 0
+         do n = 1,npan
+            do j = 1,mjpan
+               do i = 1,mipan
+                  iq = i + (j-1)*mipan + (n-1)*mipan*mjpan              ! Local index
+                  iqg = i+mioff + (j+mjoff-1)*mil_g + (n-noff)*mil_g**2 ! Global index
+                  mycol = findcolour(iqg,mil_g)
+                  mg(g)%ifull_colour(mycol) = mg(g)%ifull_colour(mycol) + 1
+                  mg(g)%iqx(mg(g)%ifull_colour(mycol),mycol) = iq
+               end do
+            end do
+         end do
             
       end if   
       

@@ -38,7 +38,7 @@ contains
 subroutine mlodeps(ubar,vbar,nface,xg,yg,x3d,y3d,z3d,wtr,mlointschf)
 
 use bigxy4_m
-use cc_acc
+use cc_acc, only : async_length
 use cc_mpi
 use const_phys
 use indices_m
@@ -71,7 +71,7 @@ logical bcub_water, blin_test
 
 call START_LOG(waterdeps_begin)
 
-!$acc data create(xg,yg,nface,xx4,yy4,wx,sx)
+!$acc data create(xg,yg,nface,xx4,yy4,sx,wx)
 !$acc update device(xx4,yy4) async(0)
 
 ! departure point x, y, z is called x3d, y3d, z3d
@@ -200,9 +200,9 @@ if ( intsch==1 ) then
       wx(0,jpan+1,n,k)      = wtr(iwn(1-ipan+n*ipan*jpan),  k)
       wx(ipan+1,jpan+1,n,k) = wtr(ien(n*ipan*jpan),         k)
     end do           ! n loop
-  end do             ! k loop    
+  end do             ! k loop
   !$acc update device(wx)
-    
+
   sx(1:ipan,1:jpan,1:npan,1:ol,1:3) = reshape( s(1:ipan*jpan*npan,1:ol,1:3), (/ ipan, jpan, npan, ol, 3 /) )
   do nn = 1,3
     async_counter = mod(nn-1, async_length)  
@@ -242,7 +242,7 @@ if ( intsch==1 ) then
     end do                 ! k loop
     !$acc update device(sx(:,:,:,:,nn)) async(async_counter)
   end do                   ! nn loop
- 
+  
 else
 !======================== start of intsch=2 section ====================
 
@@ -286,10 +286,10 @@ else
     end do           ! n loop
   end do             ! k loop 
   !$acc update device(wx)
-    
+
   sx(1:ipan,1:jpan,1:npan,1:ol,1:3) = reshape( s(1:ipan*jpan*npan,1:ol,1:3), (/ ipan, jpan, npan, ol, 3 /) )
   do nn = 1,3
-    async_counter = mod(nn-1, async_length)    
+    async_counter = mod(nn-1, async_length)  
     do k = 1,ol
       do n = 1,npan
         do j = 1,jpan
@@ -326,7 +326,7 @@ else
     end do             ! k loop
     !$acc update device(sx(:,:,:,:,nn)) async(async_counter)
   end do               ! nn loop
- 
+  
 end if
 
 do itr = 1,2
@@ -412,6 +412,7 @@ do itr = 1,2
       !$omp private(cmul_1,cmul_2,cmul_3,cmul_4,dmul_2,dmul_3,emul_1,emul_2,emul_3,emul_4)   &
       !$omp private(rmul_1,rmul_2,rmul_3,rmul_4,bcub_water,blin_test)
 #endif
+
       do k = 1,ol
         do iq = 1,ifull
           idel = int(xg(iq,k))
