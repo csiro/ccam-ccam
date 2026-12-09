@@ -90,23 +90,26 @@ IMPLICIT NONE
          jtomol = 4.6e-6  ! Convert from J to Mol for light
 
     REAL, DIMENSION(mp) ::                                                      &
-         conkct,        & ! Michaelis Menton const.
-         conkot,        & ! Michaelis Menton const.
          cx1,           & ! "d_{3}" in Wang and Leuning,
          cx2,           & !     1998, appendix E
-         tdiff,         & ! leaf air temp diff.
          tlfxx,         & ! leaf temp of current iteration (K)
          abs_deltlf,    & ! ABS(deltlf)
          deltlf,        & ! deltlfy of prev iter.
          deltlfy,       & ! del temp successive iter.
-         gras,          & ! Grashof coeff
          evapfb,        & !
+         sum_gbh          !
+    
+    REAL ::                                                                     &
+         conkct,        & ! Michaelis Menton const.
+         conkot,        & ! Michaelis Menton const.
+         gras,          & ! Grashof coeff
+         tdiff,         & ! leaf air temp diff.
          gwwet,         & ! cond for water for a wet canopy
          ghrwet,        & ! wet canopy cond: heat & thermal rad
-         sum_gbh,       & !
-         ccfevw,        & ! limitation term for
-                                ! wet canopy evaporation rate
-         temp             !
+         temp,          &
+         ccfevw           ! limitation term for
+                          ! wet canopy evaporation rate
+
 
     REAL(r_2), DIMENSION(mp)  ::                                                &
          ecx,        & ! lat. hflux big leaf
@@ -118,7 +121,6 @@ IMPLICIT NONE
     REAL, DIMENSION(mp,ms)  :: oldevapfbl
 
     REAL, DIMENSION(mp,mf)  ::                                                  &
-         gw,         & ! cond for water for a dry canopy
          gh,         & ! cond for heat for a dry canopy
          ghr,        & ! dry canopy cond for heat & thermal rad
          anx,        & ! net photos. prev iteration
@@ -138,7 +140,10 @@ IMPLICIT NONE
                                 ! xleuning,   & ! leuning stomatal coeff
          gs_coeff,   & ! stom coeff, Ticket #56
          psycst,     & ! modified pych. constant
-         frac42,     & ! 2D frac4
+         frac42        ! 2D frac4
+    
+    REAL ::                                                                     &
+         gw,         & ! cond for water for a dry canopy
          temp2
 
     REAL, DIMENSION(:,:), POINTER :: gswmin ! min stomatal conductance
@@ -153,7 +158,7 @@ IMPLICIT NONE
     REAL :: medlyn_lim  !INH 2018: should be a parameter in long-term
 
 #ifdef CCAM
-    real, dimension(mp,mf) :: tmp1, tmp2, tmp3, tmp4
+    real, dimension(mp,mf) :: tmp3
 #endif
 
     ! END header
@@ -240,23 +245,23 @@ IMPLICIT NONE
           IF (canopy%vlaiw(i) > CLAI_THRESH .AND. abs_deltlf(i) > 0.1) THEN
 
              ghwet(i) = 2.0   * sum_gbh(i)
-             gwwet(i) = 1.075 * sum_gbh(i)
-             ghrwet(i) = sum_rad_gradis(i) + ghwet(i)
+             gwwet = 1.075 * sum_gbh(i)
+             ghrwet = sum_rad_gradis(i) + ghwet(i)
 
              ! Calculate lat heat from wet canopy, may be neg.
              ! if dew on wet canopy to avoid excessive evaporation:
-             ccfevw(i) = MIN(canopy%cansto(i) * air%rlam(i) / dels,             &
+             ccfevw = MIN(canopy%cansto(i) * air%rlam(i) / dels,               &
                   2.0 / (1440.0 / (dels/60.0)) * air%rlam(i) )
 
              ! Grashof number (Leuning et al, 1995) eq E4:
-             gras(i) = MAX(1.0e-6,                                              &
+             gras = MAX(1.0e-6,                                                &
                   1.595E8* ABS( tlfx(i)-met%tvair(i))* (veg%dleaf(i)**3.0) )
 
              ! See Appendix E in (Leuning et al, 1995):
              gbhf(i,1) = rad%fvlai(i,1) * air%cmolar(i) * 0.5*Cdheat           &
-                  * ( gras(i)**0.25 ) / veg%dleaf(i)
+                  * ( gras**0.25 ) / veg%dleaf(i)
              gbhf(i,2) = rad%fvlai(i,2) * air%cmolar(i) * 0.5 * Cdheat         &
-                  * ( gras(i)**0.25 ) / veg%dleaf(i)
+                  * ( gras**0.25 ) / veg%dleaf(i)
              gbhf(i,:) = MAX( 1.e-6_r_2, gbhf(i,:) )
 
              ! Conductance for heat:
@@ -267,52 +272,52 @@ IMPLICIT NONE
 
              ! Leuning 2002 (P C & E) equation for temperature response
              ! used for Vcmax for C3 plants:
-             temp(i) =  xvcmxt3(tlfx(i)) * veg%vcmax(i) * (1.0-veg%frac4(i))
+             temp =  xvcmxt3(tlfx(i)) * veg%vcmax(i) * (1.0-veg%frac4(i))
 
-             vcmxt3(i,1) = rad%scalex(i,1) * temp(i)
-             vcmxt3(i,2) = rad%scalex(i,2) * temp(i)
+             vcmxt3(i,1) = rad%scalex(i,1) * temp
+             vcmxt3(i,2) = rad%scalex(i,2) * temp
 
              ! Temperature response Vcmax, C4 plants (Collatz et al 1989):
-             temp(i) = xvcmxt4(tlfx(i)-Ctfrz) * veg%vcmax(i) * veg%frac4(i)
-             vcmxt4(i,1) = rad%scalex(i,1) * temp(i)
-             vcmxt4(i,2) = rad%scalex(i,2) * temp(i)
+             temp = xvcmxt4(tlfx(i)-Ctfrz) * veg%vcmax(i) * veg%frac4(i)
+             vcmxt4(i,1) = rad%scalex(i,1) * temp
+             vcmxt4(i,2) = rad%scalex(i,2) * temp
 
              ! Leuning 2002 (P C & E) equation for temperature response
              ! used for Jmax for C3 plants:
-             temp(i) = xejmxt3(tlfx(i)) * veg%ejmax(i) * (1.0-veg%frac4(i))
-             ejmxt3(i,1) = rad%scalex(i,1) * temp(i)
-             ejmxt3(i,2) = rad%scalex(i,2) * temp(i)
+             temp = xejmxt3(tlfx(i)) * veg%ejmax(i) * (1.0-veg%frac4(i))
+             ejmxt3(i,1) = rad%scalex(i,1) * temp
+             ejmxt3(i,2) = rad%scalex(i,2) * temp
 
              ! Difference between leaf temperature and reference temperature:
-             tdiff(i) = tlfx(i) - CTREFK
+             tdiff = tlfx(i) - CTREFK
 
              ! Michaelis menten constant of Rubisco for CO2:
-             conkct(i) = veg%conkc0(i) * EXP( ( veg%ekc(i) / (Crgas*Ctrefk) ) &
+             conkct = veg%conkc0(i) * EXP( ( veg%ekc(i) / (Crgas*Ctrefk) ) &
                   * ( 1.0 - Ctrefk/tlfx(i) ) )
 
              ! Michaelis menten constant of Rubisco for oxygen:
-             conkot(i) = veg%conko0(i) * EXP( ( veg%eko(i) / (Crgas*Ctrefk) ) &
+             conkot = veg%conko0(i) * EXP( ( veg%eko(i) / (Crgas*Ctrefk) ) &
                   * ( 1.0 - Ctrefk/tlfx(i) ) )
 
              ! Store leaf temperature
              tlfxx(i) = tlfx(i)
 
              ! "d_{3}" in Wang and Leuning, 1998, appendix E:
-             cx1(i) = conkct(i) * (1.0+0.21/conkot(i))
-             cx2(i) = 2.0 * Cgam0 * ( 1.0 + Cgam1 * tdiff(i)                  &
-                  + Cgam2 * tdiff(i) * tdiff(i) )
+             cx1(i) = conkct * (1.0+0.21/conkot)
+             cx2(i) = 2.0 * Cgam0 * ( 1.0 + Cgam1 * tdiff                     &
+                  + Cgam2 * tdiff * tdiff )
 
              ! All equations below in appendix E in Wang and Leuning 1998 are
              ! for calculating anx, csx and gswx for Rubisco limited,
              ! RuBP limited, sink limited
-             temp2(i,1) = rad%qcan(i,1,1) * jtomol * (1.0-veg%frac4(i))
-             temp2(i,2) = rad%qcan(i,2,1) * jtomol * (1.0-veg%frac4(i))
-             vx3(i,1)  = ej3x(temp2(i,1),veg%alpha(i),veg%convex(i),ejmxt3(i,1))
-             vx3(i,2)  = ej3x(temp2(i,2),veg%alpha(i),veg%convex(i),ejmxt3(i,2))
-             temp2(i,1) = rad%qcan(i,1,1) * jtomol * veg%frac4(i)
-             temp2(i,2) = rad%qcan(i,2,1) * jtomol * veg%frac4(i)
-             vx4(i,1)  = ej4x(temp2(i,1),veg%alpha(i),veg%convex(i),vcmxt4(i,1))
-             vx4(i,2)  = ej4x(temp2(i,2),veg%alpha(i),veg%convex(i),vcmxt4(i,2))
+             temp2 = rad%qcan(i,1,1) * jtomol * (1.0-veg%frac4(i))
+             vx3(i,1)  = ej3x(temp2,veg%alpha(i),veg%convex(i),ejmxt3(i,1))
+             temp2 = rad%qcan(i,2,1) * jtomol * (1.0-veg%frac4(i))
+             vx3(i,2)  = ej3x(temp2,veg%alpha(i),veg%convex(i),ejmxt3(i,2))
+             temp2 = rad%qcan(i,1,1) * jtomol * veg%frac4(i)
+             vx4(i,1)  = ej4x(temp2,veg%alpha(i),veg%convex(i),vcmxt4(i,1))
+             temp2 = rad%qcan(i,2,1) * jtomol * veg%frac4(i)
+             vx4(i,2)  = ej4x(temp2,veg%alpha(i),veg%convex(i),vcmxt4(i,2))
 
              rdx(i,1) = (veg%cfrd(i)*Vcmxt3(i,1) + veg%cfrd(i)*vcmxt4(i,1))
              rdx(i,2) = (veg%cfrd(i)*vcmxt3(i,2) + veg%cfrd(i)*vcmxt4(i,2))
@@ -408,7 +413,7 @@ IMPLICIT NONE
                 ! Medlyn BE et al (2011) Global Change Biology 17: 2134-2144.
              ELSEIF(cable_user%GS_SWITCH == 'medlyn') THEN
 
-                gswmin = veg%g0(i)
+                gswmin(i,:) = veg%g0(i)
 
                 IF (dsx(i) < 50.0) THEN
                    vpd  = 0.05 ! kPa
@@ -438,26 +443,22 @@ IMPLICIT NONE
        ENDDO !i=1,mp
 
 #ifdef CCAM
-       tmp1 = SPREAD( cx1(:), 2, mf )
-       tmp2 = SPREAD( cx2(:), 2, mf )
        tmp3 = rad%fvlai(:,:)
-       tmp4 = SPREAD( abs_deltlf, 2, mf )
        CALL photosynthesis( csx(:,:),                           &
-            tmp1, tmp2,                                         &
+            cx1, cx2,                                           &
             gswmin(:,:), rdx(:,:), vcmxt3(:,:),                 &
             vcmxt4(:,:), vx3(:,:), vx4(:,:),                    &
                                 ! Ticket #56, xleuning replaced with gs_coeff here
-            gs_coeff(:,:), tmp3, tmp4,                          &
+            gs_coeff(:,:), tmp3, abs_deltlf,                    &
             anx(:,:), fwsoil(:) )
 #else
        CALL photosynthesis( csx(:,:),                           &
-            SPREAD( cx1(:), 2, mf ),                            &
-            SPREAD( cx2(:), 2, mf ),                            &
+            cx1, cx2,                                           &
             gswmin(:,:), rdx(:,:), vcmxt3(:,:),                 &
             vcmxt4(:,:), vx3(:,:), vx4(:,:),                    &
                                 ! Ticket #56, xleuning replaced with gs_coeff here
             gs_coeff(:,:), rad%fvlai(:,:),                      &
-            SPREAD( abs_deltlf, 2, mf ),                        &
+            abs_deltlf,                                         &
             anx(:,:), fwsoil(:) )
 #endif
 
@@ -482,16 +483,16 @@ IMPLICIT NONE
 
 
                    !Recalculate conductance for water:
-                   gw(i,kk) = 1.0 / ( 1.0 / canopy%gswx(i,kk) +                 &
+                   gw = 1.0 / ( 1.0 / canopy%gswx(i,kk) +                       &
                         1.0 / ( 1.075 * ( gbhu(i,kk) + gbhf(i,kk) ) ) )
 
 
 
-                   gw(i,kk) = MAX( gw(i,kk), 0.00001 )
+                   gw = MAX( gw, 0.00001 )
 
                    ! Modified psychrometric constant
                    ! (Monteith and Unsworth, 1990)
-                   psycst(i,kk) = air%psyc(i) * REAL( ghr(i,kk) / gw(i,kk) )
+                   psycst(i,kk) = air%psyc(i) * REAL( ghr(i,kk) / gw )
 
                 ENDIF
 

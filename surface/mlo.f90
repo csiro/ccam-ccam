@@ -588,7 +588,10 @@ bb = 1.
 cc = 0.
 dd = 0.
 
-call mlo_calc_k(km_hl,ks_hl,gammas,dt,d_zcr,depth,dgwater,water,turb)
+call mlo_calc_k(km_hl,ks_hl,gammas,dt,turb%k,turb%eps,d_zcr,depth%depth,depth%depth_hl,depth%dz,         &
+                depth%dz_hl,depth%ibot,dgwater%wu0,dgwater%wv0,dgwater%zo,water%temp,water%sal,water%u,  &
+                water%v,water%ubot,water%vbot,water%utop,water%vtop,                                     &
+                water%dwdx,water%dwdy,water%dudz,water%dvdz,dgwater%bf,dgwater%mixdepth,dgwater%mixind)
 
 ! Counter-gradient term for scalars (rhs)
 ! +ve sign for rhs terms since z +ve is down
@@ -767,18 +770,28 @@ call mlocheck("MLO-mixing",water_temp=water%temp,water_sal=water%sal,water_u=wat
 return
 end subroutine mlocalc
 
-subroutine mlo_calc_k(km_hl,ks_hl,gammas,dt,d_zcr,depth,dgwater,water,turb)                   
+subroutine mlo_calc_k(km_hl,ks_hl,gammas,dt,k,eps,d_zcr,depth,depth_hl,dz, &
+                      dz_hl,ibot,wu0,wv0,zo,temp,sal,u,v,ubot,vbot,        &
+                      utop,vtop,dwdx,dwdy,dudz,dvdz,bf,mixdepth,mixind)
                    
 implicit none
 
 integer iqw, ii
 real, intent(in) :: dt
 real, dimension(imax,wlev), intent(inout) :: km_hl, ks_hl, gammas
+real, dimension(imax,wlev), intent(inout) :: k, eps
 real, dimension(imax), intent(in) :: d_zcr
-type(dgwaterdata), intent(inout) :: dgwater
-type(waterdata), intent(inout) :: water
-type(depthdata), intent(in) :: depth
-type(turbdata), intent(inout) :: turb
+real, dimension(imax,wlev), intent(in) :: depth, dz
+real, dimension(imax,wlev+1), intent(in) :: depth_hl
+real, dimension(imax,2:wlev), intent(in) :: dz_hl
+integer, dimension(imax), intent(in) :: ibot
+real, dimension(imax), intent(in) :: wu0, wv0, zo
+real, dimension(imax,wlev), intent(inout) :: temp, sal
+real, dimension(imax,wlev), intent(inout) :: u, v
+real, dimension(imax), intent(inout) :: ubot, vbot, utop, vtop
+real, dimension(imax,wlev), intent(in) :: dwdx, dwdy, dudz, dvdz
+real, dimension(imax), intent(in) :: bf, mixdepth
+integer, dimension(imax), intent(in) :: mixind
 
 km_hl = 0.
 ks_hl = 0.
@@ -788,38 +801,54 @@ gammas = 0.
 select case(oclosure)
   case(1)
     ! k-e  
-    call keps(km_hl,ks_hl,depth,dgwater,water,turb,dt)
+    call keps(km_hl,ks_hl,k,eps,             &
+              depth,depth_hl,dz,dz_hl,ibot,  &
+              wu0,wu0,zo,temp,sal,           &
+              u,v,ubot,vbot,                 &
+              dwdx,dwdy,dudz,dvdz,dt)    
   case default
     ! kpp
-    call getstab(km_hl,ks_hl,gammas,d_zcr,depth,dgwater,water)
+    call getstab(km_hl,ks_hl,gammas,           &
+                 temp,sal,u,v,                 &
+                 d_zcr,depth_hl,dz,dz_hl,      &
+                 wu0,wv0,bf,                   &
+                 mixdepth,mixind)
 end select
 
 ! store currents for next time-step  
 do iqw = 1,imax
-  water%utop(iqw) = water%u(iqw,1)  
-  water%vtop(iqw) = water%v(iqw,1)
-  ii =depth%ibot(iqw)
-  water%ubot(iqw) = water%u(iqw,ii)
-  water%vbot(iqw) = water%v(iqw,ii)
+  utop(iqw) = u(iqw,1)  
+  vtop(iqw) = v(iqw,1)
+  ii = ibot(iqw)
+  ubot(iqw) = u(iqw,ii)
+  vbot(iqw) = v(iqw,ii)
 end do  
 ! Assume ocean mixing occurs after this routine is called
   
 return
 end subroutine mlo_calc_k
                    
-subroutine keps(km_out,ks_out,depth,dgwater,water,turb,dt)
+subroutine keps(km_hl,ks_hl,k,eps,              &
+                depth,depth_hl,dz,dz_hl,ibot,   &
+                wu0,wv0,zo,temp,sal,            &
+                u,v,ubot,vbot,                  &
+                dwdx,dwdy,dudz,dvdz,dt)
 
 implicit none
 
-real, dimension(imax,wlev), intent(inout) :: km_out, ks_out
-type(dgwaterdata), intent(in) :: dgwater
-type(waterdata), intent(inout) :: water
-type(depthdata), intent(in) :: depth
-type(turbdata), intent(inout) :: turb
+real, dimension(imax,wlev), intent(inout) :: km_hl, ks_hl
+real, dimension(imax,wlev), intent(inout) :: k, eps
+real, dimension(imax,wlev), intent(in) :: depth, dz
+real, dimension(imax,wlev+1), intent(in) :: depth_hl
+real, dimension(imax,2:wlev), intent(in) :: dz_hl
+integer, dimension(imax), intent(in) :: ibot
+real, dimension(imax), intent(in) :: wu0, wv0, zo
+real, dimension(imax,wlev), intent(inout) :: temp, sal
+real, dimension(imax,wlev), intent(inout) :: u, v
+real, dimension(imax), intent(inout) :: ubot, vbot
+real, dimension(imax,wlev), intent(in) :: dwdx, dwdy, dudz, dvdz
 real, intent(in) :: dt
 
-real, dimension(imax,wlev) :: k    !kinetic energy
-real, dimension(imax,wlev) :: eps  !dissipation rate
 real, dimension(imax,wlev) :: aa  !lower diagnonal
 real, dimension(imax,wlev) :: bb  !diagnoal
 real, dimension(imax,wlev) :: cc  !upper diagonal
@@ -831,18 +860,18 @@ real, dimension(imax,wlev) :: pb  !buoyancy production
 real, dimension(imax,wlev) :: n2  !Brunt-Vaisala frequency
 real, dimension(imax,wlev) :: ce3 !eps Buoyancy coefficient
 real, dimension(imax,wlev) :: L   !Length scale
-real, dimension(imax,wlev) :: cu  !Galperin stability function
-real, dimension(imax,wlev) :: cud !Galperin stability function
+real, dimension(imax,wlev) :: cu    !Galperin stability function
+real, dimension(imax,wlev) :: cud   !Galperin stability function
 real, dimension(imax,wlev) :: alpha !non-dimensional buoyancy parameter
 
 real, dimension(imax,wlev) :: fdepth_hl !fraction depth
 real, dimension(imax,wlev) :: d_rho_hl  !d_rho at half level
-real, dimension(imax,wlev) :: km_hl     !km on half level
-real, dimension(imax,wlev) :: ks_hl     !ks on half level
 
 real, dimension(imax) :: d_ustar
-real, dimension(imax) :: pxtr, shear
-real, dimension(imax,wlev) :: rho, alpham, betam
+real, dimension(imax) :: pxtr
+real, dimension(imax) :: shear
+real, dimension(imax,wlev) :: d_rho, d_alpha, d_beta
+real, dimension(imax,wlev) :: u_hl, v_hl
 
 real :: dtt, minL
 real :: umag, zrough, uoave, voave
@@ -856,37 +885,34 @@ real, parameter :: ce3unstable = 1.0 !eps buoyancy coefficient for unstable stra
 real, parameter :: cu0 = 0.5562     
 real, parameter :: sigmaeps = 1.08   !eps Schmidt number
 
-d_ustar = max(sqrt(sqrt(dgwater%wu0**2+dgwater%wv0**2)),1.E-6)
+d_ustar = max(sqrt(sqrt(wu0**2+wv0**2)),1.E-6)
 
-fdepth_hl(:,2:wlev) = (depth%depth_hl(:,2:wlev)-depth%depth(:,1:wlev-1))/max(depth%depth(:,2:wlev)-depth%depth(:,1:wlev-1),1.e-8)
+fdepth_hl(:,2:wlev) = (depth_hl(:,2:wlev)-depth(:,1:wlev-1))/max(depth(:,2:wlev)-depth(:,1:wlev-1),1.e-8)
 
 ! calculate rho from temp and sal
 pxtr(:) = 0. ! neglect surface pressure as rho is only used for n2 calculation
-call calcdensity(rho,alpham,betam,water%temp,water%sal,depth%dz,pxtr)
-call interpolate_hl(rho,fdepth_hl,d_rho_hl)
+call calcdensity(d_rho,d_alpha,d_beta,temp,sal,dz,pxtr)
+call interpolate_hl(d_rho,fdepth_hl,d_rho_hl)
 
 !n2 (full levels)
 n2 = 0.
 do ii = 2,wlev-1
-  where ( depth%dz(:,ii)>1.e-4 )
-    n2(:,ii) = -grav/wrtrho*(d_rho_hl(:,ii)-d_rho_hl(:,ii+1))/depth%dz(:,ii)
+  where ( dz(:,ii)>1.e-4 )
+    n2(:,ii) = -grav/wrtrho*(d_rho_hl(:,ii)-d_rho_hl(:,ii+1))/dz(:,ii)
   end where  
 end do
-where ( depth%dz(:,1)>1.e-4 )
+where ( dz(:,1)>1.e-4 )
   ! MJT suggestion
-  n2(:,1) = -grav/wrtrho*(rho(:,1)-d_rho_hl(:,2))/(depth%depth_hl(:,2)-depth%depth(:,1))
+  n2(:,1) = -grav/wrtrho*(d_rho(:,1)-d_rho_hl(:,2))/(depth_hl(:,2)-depth(:,1))
 end where
-where ( depth%dz(:,wlev)>1.e-4 )
+where ( dz(:,wlev)>1.e-4 )
   ! MJT suggestion
-  n2(:,wlev) = -grav/wrtrho*(d_rho_hl(:,wlev-1)-rho(:,wlev))/(depth%depth(:,wlev)-depth%depth_hl(:,wlev-1))
+  n2(:,wlev) = -grav/wrtrho*(d_rho_hl(:,wlev-1)-d_rho(:,wlev))/(depth(:,wlev)-depth_hl(:,wlev-1))
 end where
 
 !update arrays based on current state
 do ii = 1,wlev
-  where ( depth%dz(:,ii)>1.e-4 )  
-    k(:,ii) = turb%k(:,ii)
-    eps(:,ii) = turb%eps(:,ii)
-  elsewhere
+  where ( dz(:,ii)<=1.e-4 )  
     k(:,ii) = omink
     eps(:,ii) = omineps
   end where
@@ -894,21 +920,21 @@ end do
 
 !boundary conditions
 k(:,1) = (d_ustar(:)/cu0)**2
-eps(:,1) = min((cu0)**3*k(:,1)**1.5,1.e9)/(vkar*(0.5*max(depth%dz(:,1),1.e-4)+dgwater%zo(:)))
+eps(:,1) = min((cu0)**3*k(:,1)**1.5,1.e9)/(vkar*(0.5*max(dz(:,1),1.e-4)+zo(:)))
 do iqw = 1,imax
-  ii = depth%ibot(iqw)
-  uoave = fluxwgt*water%u(iqw,ii) + (1.-fluxwgt)*water%ubot(iqw)
-  voave = fluxwgt*water%v(iqw,ii) + (1.-fluxwgt)*water%vbot(iqw)
+  ii = ibot(iqw)
+  uoave = fluxwgt*u(iqw,ii) + (1.-fluxwgt)*ubot(iqw)
+  voave = fluxwgt*v(iqw,ii) + (1.-fluxwgt)*vbot(iqw)
   umag = sqrt(max(uoave**2+voave**2,1.e-4))
   umag = max( umag, utide )
-  zrough = 0.5*max(depth%dz(iqw,ii),1.e-4)/exp(vkar/sqrt(cdbot))
+  zrough = 0.5*max(dz(iqw,ii),1.e-4)/exp(vkar/sqrt(cdbot))
   if ( ii==1 ) then
     k(iqw,1) = 0.5*( k(iqw,1) + cdbot*(umag/cu0)**2 )
     eps(iqw,1) = 0.5*( eps(iqw,1) + min((cu0)**3*max(k(iqw,1),1.e-8)**1.5,1.e9) &
-        /(vkar*(0.5*max(depth%dz(iqw,1),1.e-4)+zrough)) )
+        /(vkar*(0.5*max(dz(iqw,1),1.e-4)+zrough)) )
   else
     k(iqw,ii) = cdbot*(umag/cu0)**2
-    eps(iqw,ii) = min((cu0)**3*max(k(iqw,ii),1.e-8)**1.5,1.e9)/(vkar*(0.5*max(depth%dz(iqw,ii),1.e-4)+zrough))
+    eps(iqw,ii) = min((cu0)**3*max(k(iqw,ii),1.e-8)**1.5,1.e9)/(vkar*(0.5*max(dz(iqw,ii),1.e-4)+zrough))
   end if
 end do  
 k = max( k, omink )
@@ -945,8 +971,8 @@ ks = max( cud*sqrt(k)*L, 1.e-6 )
 !shear production
 if ( nops==0 ) then
   do ii=2,wlev-1
-    shear = (water%dudz(:,ii)+water%dwdx(:,ii))**2 &
-          + (water%dvdz(:,ii)+water%dwdy(:,ii))**2
+    shear = (dudz(:,ii)+dwdx(:,ii))**2 &
+          + (dvdz(:,ii)+dwdy(:,ii))**2
     ps(:,ii) = km(:,ii)*shear
   end do
 else
@@ -995,33 +1021,33 @@ do step = 1,nsteps
   cc = 0.
   dd = eps
   do ii=2,wlev-1
-    where ( depth%dz(:,ii)*depth%dz(:,ii-1  )>1.e-4 .and. depth%ibot(:)>ii )  
-      aa(:,ii) = -dtt*km_hl(:,ii  )/(depth%dz(:,ii)*depth%dz_hl(:,ii  )*sigmaeps)
+    where ( dz(:,ii)*dz(:,ii-1  )>1.e-4 .and. ibot(:)>ii )  
+      aa(:,ii) = -dtt*km_hl(:,ii  )/(dz(:,ii)*dz_hl(:,ii  )*sigmaeps)
     end where
-    where ( depth%dz(:,ii)*depth%dz(:,ii+1)>1.e-4 .and. depth%ibot(:)>ii )
-      cc(:,ii) = -dtt*km_hl(:,ii+1)/(depth%dz(:,ii)*depth%dz_hl(:,ii+1)*sigmaeps)
+    where ( dz(:,ii)*dz(:,ii+1)>1.e-4 .and. ibot(:)>ii )
+      cc(:,ii) = -dtt*km_hl(:,ii+1)/(dz(:,ii)*dz_hl(:,ii+1)*sigmaeps)
     end where  
     bb(:,ii) = 1. - aa(:,ii) - cc(:,ii)
   end do
   if ( eps_mode==0 ) then !explicit eps
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )  
+      where ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )  
         dd(:,ii) = dd(:,ii) + dtt*eps(:,ii)/k(:,ii)*(ce1*ps(:,ii) + ce3(:,ii)*pb(:,ii) - ce2*eps(:,ii))
       end where
     end do  
   else if ( eps_mode==1 ) then !quasi implicit for eps, Patanker (1980)
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )  
+      where ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )  
         bb(:,ii) = bb(:,ii) + dtt*ce2*eps(:,ii)/k(:,ii)
         dd(:,ii) = dd(:,ii) + dtt*eps(:,ii)/k(:,ii)*(ce1*ps(:,ii) + ce3(:,ii)*pb(:,ii))
       end where
     end do  
   else if ( eps_mode==2 ) then !quasi implicit for eps & pb, Patanker (1980) & Burchard et al sect 4 (1998)
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. (ce1*ps(:,ii)+ce3(:,ii)*pb(:,ii))>0. .and. depth%ibot(:)>ii )
+      where ( dz(:,ii)>1.e-4 .and. (ce1*ps(:,ii)+ce3(:,ii)*pb(:,ii))>0. .and. ibot(:)>ii )
         bb(:,ii) = bb(:,ii) + dtt*ce2*eps(:,ii)/k(:,ii)
         dd(:,ii) = dd(:,ii) + dtt*eps(:,ii)/k(:,ii)*(ce1*ps(:,ii) + ce3(:,ii)*pb(:,ii))
-      elsewhere ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )
+      elsewhere ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )
         bb(:,ii) = bb(:,ii) + dtt*eps(:,ii)/k(:,ii)*(ce2 - ce3(:,ii)*pb(:,ii)/eps(:,ii))
         dd(:,ii) = dd(:,ii) + dtt*eps(:,ii)/k(:,ii)*(ce1*ps(:,ii))
       end where
@@ -1040,33 +1066,33 @@ do step = 1,nsteps
   cc = 0.
   dd = k
   do ii = 2,wlev-1
-    where ( depth%dz(:,ii)*depth%dz(:,ii-1  )>1.e-4 .and. depth%ibot(:)>ii )  
-      aa(:,ii) = -dtt*km_hl(:,ii  )/(depth%dz(:,ii)*depth%dz_hl(:,ii  ))
+    where ( dz(:,ii)*dz(:,ii-1  )>1.e-4 .and. ibot(:)>ii )  
+      aa(:,ii) = -dtt*km_hl(:,ii  )/(dz(:,ii)*dz_hl(:,ii  ))
     end where
-    where ( depth%dz(:,ii)*depth%dz(:,ii+1)>1.e-4 .and. depth%ibot(:)>ii )
-      cc(:,ii) = -dtt*km_hl(:,ii+1)/(depth%dz(:,ii)*depth%dz_hl(:,ii+1))
+    where ( dz(:,ii)*dz(:,ii+1)>1.e-4 .and. ibot(:)>ii )
+      cc(:,ii) = -dtt*km_hl(:,ii+1)/(dz(:,ii)*dz_hl(:,ii+1))
     end where
     bb(:,ii) = 1. - aa(:,ii) - cc(:,ii)
   end do
   if ( k_mode==0 ) then !explicit eps
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )  
+      where ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )  
         dd(:,ii) = dd(:,ii) + dtt*(ps(:,ii) + pb(:,ii) - eps(:,ii))
       end where
     end do    
   else if ( k_mode==1 ) then !quasi impliciit for eps, Patanker (1980)
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )  
+      where ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )  
         bb(:,ii) = bb(:,ii) + dtt*eps(:,ii)/k(:,ii)
         dd(:,ii) = dd(:,ii) + dtt*(ps(:,ii) + pb(:,ii))
       end where    
     end do    
   else if ( k_mode==2 ) then !quasi implicit for eps & pb, Patanker (1980) & Burchard et al sect 4 (1998)
     do ii = 2,wlev-1
-      where ( depth%dz(:,ii)>1.e-4 .and. (ps(:,ii)+pb(:,ii))>0. .and. depth%ibot(:)>ii )  
+      where ( dz(:,ii)>1.e-4 .and. (ps(:,ii)+pb(:,ii))>0. .and. ibot(:)>ii )  
         bb(:,ii) = bb(:,ii) + dtt*eps(:,ii)/k(:,ii)
         dd(:,ii) = dd(:,ii) + dtt*(ps(:,ii) + pb(:,ii))
-      elsewhere ( depth%dz(:,ii)>1.e-4 .and. depth%ibot(:)>ii )
+      elsewhere ( dz(:,ii)>1.e-4 .and. ibot(:)>ii )
         bb(:,ii) = bb(:,ii) + dtt/k(:,ii)*(eps(:,ii) - pb(:,ii))
         dd(:,ii) = dd(:,ii) + dtt*ps(:,ii)
       end where     
@@ -1117,12 +1143,6 @@ do step = 1,nsteps
 
 end do
 
-!update the output variables (internal variables are double precision)
-turb%k = k
-turb%eps = eps
-km_out = km_hl
-ks_out = ks_hl
-
 return
 end subroutine keps
 
@@ -1147,7 +1167,11 @@ end subroutine interpolate_hl
 ! Solve for stability functions
 ! GFDL use a look-up table to speed-up the code...
 
-pure subroutine getstab(km,ks,gammas,d_zcr,depth,dgwater,water)
+subroutine getstab(km,ks,gammas,             &
+                   temp,sal,u,v,             &
+                   d_zcr,depth_hl,dz,dz_hl,  &
+                   wu0,wv0,bf,               &
+                   mixdepth,mixind)
 
 implicit none
 
@@ -1161,20 +1185,27 @@ real, dimension(imax) :: numh,wm1,dnumhdz,dwm1ds,g1m,dg1mds
 real, dimension(imax) :: nush,ws1,dnushdz,dws1ds,g1s,dg1sds
 real, dimension(imax) :: d_ustar
 real xp,cg
+real, dimension(imax,wlev), intent(in) :: u, v
 real, dimension(imax), intent(in) :: d_zcr
-type(dgwaterdata), intent(in) :: dgwater
-type(waterdata), intent(in) :: water
-type(depthdata), intent(in) :: depth
+real, dimension(imax,wlev+1), intent(in) :: depth_hl
+real, dimension(imax,wlev), intent(in) :: dz
+real, dimension(imax,2:wlev), intent(in) :: dz_hl
+real, dimension(imax), intent(in) :: wu0, wv0
+real, dimension(imax), intent(in) :: bf, mixdepth
+real, dimension(imax) :: pxtr
+real, dimension(imax,wlev) :: rho, alpha, beta
+real, dimension(imax,wlev), intent(in) :: temp, sal
+integer, dimension(imax), intent(in) :: mixind
 real, parameter :: ri0 = 0.7
 real, parameter :: nu0 = 50.E-4
 real, parameter :: numw = 1.0E-4
 real, parameter :: nusw = 0.1E-4
 
-d_ustar = max(sqrt(sqrt(dgwater%wu0**2+dgwater%wv0**2)),1.E-6)
+d_ustar = max(sqrt(sqrt(wu0**2+wv0**2)),1.E-6)
 d_nsq = 0.
 do ii = 2,wlev
-  where ( depth%dz(:,ii-1)*depth%dz(:,ii)>1.e-4 )  
-    d_nsq(:,ii) = -grav/wrtrho*(dgwater%rho(:,ii-1)-dgwater%rho(:,ii))/(depth%dz_hl(:,ii)*d_zcr)
+  where ( dz(:,ii-1)*dz(:,ii)>1.e-4 )  
+    d_nsq(:,ii) = -grav/wrtrho*(rho(:,ii-1)-rho(:,ii))/(dz_hl(:,ii)*d_zcr)
   end where  
 end do
 
@@ -1182,8 +1213,8 @@ end do
 wm=0.
 ws=0.
 do ii = 2,wlev
-  d_depth_hl=depth%depth_hl(:,ii)*d_zcr
-  call getwx(wm(:,ii),ws(:,ii),d_depth_hl,dgwater%bf,d_ustar,dgwater%mixdepth)
+  d_depth_hl=depth_hl(:,ii)*d_zcr
+  call getwx(wm(:,ii),ws(:,ii),d_depth_hl,bf,d_ustar,mixdepth)
 end do
 wm(:,1)=wm(:,2) ! to avoid problems calculating shallow mixed layer
 ws(:,1)=ws(:,2)
@@ -1192,9 +1223,9 @@ ws(:,1)=ws(:,2)
 ! Calculate Ri
 ri=0. ! ri(:,1) is not used
 do ii = 2,wlev
-  ri(:,ii)=d_nsq(:,ii)*(depth%dz_hl(:,ii)*d_zcr)**2  & 
-           /max((water%u(:,ii-1)-water%u(:,ii))**2         &
-               +(water%v(:,ii-1)-water%v(:,ii))**2,1.E-20)
+  ri(:,ii)=d_nsq(:,ii)*(dz_hl(:,ii)*d_zcr)**2  & 
+           /max((u(:,ii-1)-u(:,ii))**2         &
+               +(v(:,ii-1)-v(:,ii))**2,1.E-20)
 end do
 
 ! diffusion ---------------------------------------------------------
@@ -1222,31 +1253,31 @@ nus(:,1)=nus(:,2)
 dnumhdz = 0.
 dnushdz = 0.
 do iqw=1,imax
-  mixind_hl(iqw)=dgwater%mixind(iqw)
+  mixind_hl(iqw)=mixind(iqw)
   jj=min(mixind_hl(iqw)+1,wlev-1)
-  d_depth_hl(iqw)=depth%depth_hl(iqw,jj)*d_zcr(iqw)
-  if (dgwater%mixdepth(iqw)>d_depth_hl(iqw)) mixind_hl(iqw)=jj
-  d_depth_hl(iqw)=depth%depth_hl(iqw,mixind_hl(iqw))*d_zcr(iqw)
-  d_depth_hlp1(iqw)=depth%depth_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw)
-  xp=(dgwater%mixdepth(iqw)-d_depth_hl(iqw))/max(d_depth_hlp1(iqw)-d_depth_hl(iqw),1.e-8)
+  d_depth_hl(iqw)=depth_hl(iqw,jj)*d_zcr(iqw)
+  if (mixdepth(iqw)>d_depth_hl(iqw)) mixind_hl(iqw)=jj
+  d_depth_hl(iqw)=depth_hl(iqw,mixind_hl(iqw))*d_zcr(iqw)
+  d_depth_hlp1(iqw)=depth_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw)
+  xp=(mixdepth(iqw)-d_depth_hl(iqw))/max(d_depth_hlp1(iqw)-d_depth_hl(iqw),1.e-8)
   xp=max(0.,min(1.,xp))
   numh(iqw)=(1.-xp)*num(iqw,mixind_hl(iqw))+xp*num(iqw,mixind_hl(iqw)+1)
   nush(iqw)=(1.-xp)*nus(iqw,mixind_hl(iqw))+xp*nus(iqw,mixind_hl(iqw)+1)
   wm1(iqw)=(1.-xp)*wm(iqw,mixind_hl(iqw))+xp*wm(iqw,mixind_hl(iqw)+1)
   ws1(iqw)=(1.-xp)*ws(iqw,mixind_hl(iqw))+xp*ws(iqw,mixind_hl(iqw)+1)
-  if ( depth%dz_hl(iqw,mixind_hl(iqw)+1)>1.e-4 ) then
+  if ( dz_hl(iqw,mixind_hl(iqw)+1)>1.e-4 ) then
     dnumhdz(iqw)=min(num(iqw,mixind_hl(iqw)+1)-num(iqw,mixind_hl(iqw)),0.) &
-        /(depth%dz_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw))
+        /(dz_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw))
     dnushdz(iqw)=min(nus(iqw,mixind_hl(iqw)+1)-nus(iqw,mixind_hl(iqw)),0.) &
-      /(depth%dz_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw))
+      /(dz_hl(iqw,mixind_hl(iqw)+1)*d_zcr(iqw))
   end if  
   !dwm1ds and dws1ds are now multipled by 1/(mixdepth*wx1*wx1)
-  dwm1ds(iqw)=-5.*max(dgwater%bf(iqw),0.)/d_ustar(iqw)**4
+  dwm1ds(iqw)=-5.*max(bf(iqw),0.)/d_ustar(iqw)**4
   dws1ds(iqw)=dwm1ds(iqw)
 end do
 
-g1m=numh/(dgwater%mixdepth*wm1)
-g1s=nush/(dgwater%mixdepth*ws1)
+g1m=numh/(mixdepth*wm1)
+g1s=nush/(mixdepth*ws1)
 dg1mds=dnumhdz/wm1-numh*dwm1ds
 dg1sds=dnushdz/ws1-nush*dws1ds
   
@@ -1260,11 +1291,11 @@ a3s=1.-2.*g1s+dg1sds
 km(:,1)=0.
 ks(:,1)=0.
 do ii=2,wlev
-  where (ii<=mixind_hl .and. depth%dz(:,ii)>1.e-4 )
-    sigma=depth%depth_hl(:,ii)*d_zcr/dgwater%mixdepth
-    km(:,ii)=max(dgwater%mixdepth*wm(:,ii)*sigma*(1.+sigma*(a2m+a3m*sigma)),num(:,ii))
-    ks(:,ii)=max(dgwater%mixdepth*ws(:,ii)*sigma*(1.+sigma*(a2s+a3s*sigma)),nus(:,ii))
-  elsewhere ( depth%dz(:,ii)>1.e-4 )
+  where (ii<=mixind_hl .and. dz(:,ii)>1.e-4 )
+    sigma=depth_hl(:,ii)*d_zcr/mixdepth
+    km(:,ii)=max(mixdepth*wm(:,ii)*sigma*(1.+sigma*(a2m+a3m*sigma)),num(:,ii))
+    ks(:,ii)=max(mixdepth*ws(:,ii)*sigma*(1.+sigma*(a2s+a3s*sigma)),nus(:,ii))
+  elsewhere ( dz(:,ii)>1.e-4 )
     km(:,ii)=num(:,ii)
     ks(:,ii)=nus(:,ii)
   end where
@@ -1277,8 +1308,8 @@ cg=10.*vkar*(98.96*vkar*epsilon)**(1./3.) ! Large (1994)
 !cg=5.*vkar*(98.96*vkar*epsilon)**(1./3.) ! Bernie (2004)
 gammas(:,1)=0.
 do ii=2,wlev
-  where (dgwater%bf<0..and.ii<=mixind_hl.and.depth%dz(:,ii)>1.e-4) ! unstable
-    gammas(:,ii)=cg/max(ws(:,ii)*dgwater%mixdepth,1.E-20)
+  where (bf<0..and.ii<=mixind_hl.and.dz(:,ii)>1.e-4) ! unstable
+    gammas(:,ii)=cg/max(ws(:,ii)*mixdepth,1.E-20)
   end where
 end do
 

@@ -141,10 +141,6 @@ interface mlosurf
   module procedure mlo_surf_ifull, mlo_surf_imax
 end interface
 
-interface mlo_updatekm
-  module procedure mlo_updatekm_imax
-end interface
-
 interface mlodiag
   module procedure mlodiag_old
   module procedure mlo_diag_ifull, mlo_diag_imax
@@ -717,6 +713,18 @@ select case(mode)
     elsewhere
       water%dwdy(:,ilev) = 0.
     end where
+  case("dudz")
+    where ( depth%dz(:,ilev)>=1.e-4 )
+      water%dudz(:,ilev)=sst
+    elsewhere
+      water%dudz(:,ilev) = 0.
+    end where   
+  case("dvdz")
+    where ( depth%dz(:,ilev)>=1.e-4 )
+      water%dvdz(:,ilev)=sst
+    elsewhere
+      water%dvdz(:,ilev) = 0.
+    end where    
   case default
     write(6,*) "ERROR: Invalid mode for mloimport with mode = ",trim(mode)
     stop
@@ -1028,6 +1036,22 @@ select case(mode)
     where ( depth%dz(:,1)>=1.e-4 )      
       sst=real(depth%ibot)
     end where  
+  case("dwdx")
+    where ( depth%dz(:,1)>=1.e-4 )
+      sst=water%dwdx(:,ilev)
+    end where 
+  case("dwdy")
+    where ( depth%dz(:,1)>=1.e-4 )
+      sst=water%dwdy(:,ilev)
+    end where 
+  case("dudz")
+    where ( depth%dz(:,1)>=1.e-4 )
+      sst=water%dudz(:,ilev)
+    end where 
+  case("dvdz")
+    where ( depth%dz(:,1)>=1.e-4 )
+      sst=water%dvdz(:,ilev)
+    end where     
   case DEFAULT
     write(6,*) "ERROR: Invalid mode ",trim(mode)
     stop    
@@ -1359,6 +1383,10 @@ select case(mode)
     where ( depth%dz(:,1)>1.e-4 )  
       mld=dgwater%mixdepth
     end where  
+  case("mixind")
+    where ( depth%dz(:,1)>1.e-4 )  
+      mld = real(dgwater%mixind)
+    end where  
   case("rad")
     where ( depth%dz(:,1)>=1.e-4 )
       mld=dgwater%rad(:,ilev)
@@ -1416,7 +1444,23 @@ select case(mode)
   case("ws0_subsurf")
     where ( depth%dz(:,1)>=1.e-4 )  
       mld = dgwater%ws0_subsurf
+    end where 
+  case("wu0")
+    where ( depth%dz(:,1)>=1.e-4 )  
+      mld = dgwater%wu0
+    end where
+  case("wv0")
+    where ( depth%dz(:,1)>=1.e-4 )  
+      mld = dgwater%wv0
+    end where
+  case("zo")
+    where ( depth%dz(:,1)>=1.e-4 )  
+      mld = dgwater%zo
     end where  
+  case("bf")
+    where ( depth%dz(:,1)>=1.e-4 )  
+      mld = dgwater%bf
+    end where      
   case default
     write(6,*) "ERROR: Invalid mode for mlodiag with mode = ",trim(mode)
     stop
@@ -2250,8 +2294,15 @@ end where
 return
 end subroutine mloeval_thread
 
-subroutine mlo_updatekm_imax(km_o,ks_o,gammas_o,dt,diag, &
-                             depth,ice,dgwater,water,turb)                   
+subroutine mlo_updatekm(km_o,ks_o,gammas_o,dt,diag,        &
+                        depth,depth_hl,dz,dz_hl,ibot,      &
+                        data_allocated,                    &
+                        temp,sal,u,v,eta,                  &
+                        ubot,vbot,utop,vtop,               &
+                        dwdx,dwdy,dudz,dvdz,wu0,wv0,zo,    &
+                        bf,mixdepth,mixind,                &
+                        wt0,rad,                           &
+                        k,eps)
 
 implicit none
 
@@ -2260,32 +2311,49 @@ integer ii, iqw
 real, intent(in) :: dt
 real, dimension(imax,wlev), intent(out) :: km_o, ks_o, gammas_o
 real, dimension(imax,wlev) :: gammas, km_hl, ks_hl
-real, dimension(imax) :: d_zcr, t0
-type(icedata), intent(in) :: ice
-type(dgwaterdata), intent(inout) :: dgwater
-type(waterdata), intent(inout) :: water
-type(depthdata), intent(in) :: depth
-type(turbdata), intent(inout) :: turb
+real, dimension(imax) :: t0
+real, dimension(imax,wlev), intent(in) :: depth, dz
+real, dimension(imax,wlev+1), intent(in) :: depth_hl
+real, dimension(imax,2:wlev), intent(in) :: dz_hl
+integer, dimension(imax), intent(in) :: ibot
+logical, intent(in) :: data_allocated
+real, dimension(imax,wlev), intent(inout) :: temp, sal
+real, dimension(imax,wlev), intent(inout) :: u, v
+real, dimension(imax), intent(inout) :: eta
+real, dimension(imax), intent(inout) :: ubot, vbot, utop, vtop
+real, dimension(imax,wlev), intent(in) :: dwdx, dwdy, dudz, dvdz
+real, dimension(imax), intent(in) :: wu0, wv0, zo
+real, dimension(imax), intent(in) :: bf, mixdepth
+integer, dimension(imax), intent(in) :: mixind
+real, dimension(imax), intent(in) :: wt0
+real, dimension(imax,wlev), intent(in) :: rad
+real, dimension(imax,wlev), intent(inout) :: k, eps
+real, dimension(imax) :: d_zcr
 
 if (diag>=2) write(6,*) "THREAD: Update diffuion coeff"
 km_o = 0.
 ks_o = 0.
 gammas_o = 0.
-if ( .not.mlo_active .or. .not.depth%data_allocated ) return
+if ( .not.mlo_active .or. .not.data_allocated ) return
 
 km_hl = 0.
 ks_hl = 0.
 gammas = 0.
-where ( depth%dz(:,1)>1.e-4 )
-  d_zcr = max(1.+max(water%eta,-delwater)/depth%depth_hl(:,wlev+1),minwater/depth%depth_hl(:,wlev+1))
+
+
+where ( dz(:,1)>1.e-4 )
+  d_zcr = max(1.+max(eta,-delwater)/depth_hl(:,wlev+1),minwater/depth_hl(:,wlev+1))
 elsewhere
   d_zcr = 1.
 end where
 
-call mlo_calc_k(km_hl,ks_hl,gammas,dt,d_zcr,depth,dgwater,water,turb)
+call mlo_calc_k(km_hl,ks_hl,gammas,dt,k,eps,d_zcr,depth,depth_hl,dz,dz_hl,  &
+                ibot,wu0,wv0,zo,temp,sal,u,v,ubot,vbot,utop,vtop,dwdx,dwdy, &
+                dudz,dvdz,bf,mixdepth,mixind)
+
 
 do ii = 1,wlev
-  where ( depth%dz(:,ii)>=1.e-4 )
+  where ( dz(:,ii)>=1.e-4 )
     km_o(:,ii) = km_hl(:,ii) ! half levels
     ks_o(:,ii) = ks_hl(:,ii)
   end where  
@@ -2294,13 +2362,13 @@ if ( oclosure==0 ) then
   if ( incradgam>0 ) then
     ! include radiation in counter-gradient term
     do iqw = 1,imax
-      t0(iqw) = dgwater%wt0(iqw) + sum(dgwater%rad(iqw,1:dgwater%mixind(iqw)))
+      t0(iqw) = wt0(iqw) + sum(rad(iqw,1:mixind(iqw)))
     end do
   else
-    t0 = dgwater%wt0
+    t0 = wt0
   end if    
   do ii = 1,wlev
-    where ( depth%dz(:,ii)>=1.e-4 )
+    where ( dz(:,ii)>=1.e-4 )
       gammas(:,ii) = gammas(:,ii)*t0
       gammas_o(:,ii) = gammas(:,ii)
     end where
@@ -2310,7 +2378,7 @@ else
 end if
 
 return
-end subroutine mlo_updatekm_imax
+end subroutine mlo_updatekm
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Form seaice before flux calculations

@@ -1,6 +1,6 @@
 ! Conformal Cubic Atmospheric Model
     
-! Copyright 2015-2024 Commonwealth Scientific Industrial Research Organisation (CSIRO)
+! Copyright 2015-2026 Commonwealth Scientific Industrial Research Organisation (CSIRO)
     
 ! This file is part of the Conformal Cubic Atmospheric Model (CCAM)
 !
@@ -151,24 +151,27 @@ end subroutine tkeinit
 ! mode=2 combined atmosphere and ocean with mass flux
 ! mode=3 combined atm-ocn and no mass flux
 
-subroutine tkemix(kmo,theta,qvg,qlg,qfg,ni,stratcloud,ua,va,zi,fg,eg,cduv,           &
-                  ps,zz,zzh,sig,rhos,ustar_ave,dt,mode,tke,eps,shear,dx,             &
-                  land,tile,imax,kl)
-
-use mlo_ctrl, only : wlev
+subroutine tkemix(kmo,theta,qvg,qlg,qfg,ni,stratcloud,ua,va,zi,fg,eg,cduv,             &
+                  ps,zz,zzh,sig,rhos,ustar_ave,dt,mode,tke,eps,shear,dx,land,          &
+                  w_t,w_s,w_u,w_v,w_tke,w_eps,w_e,deptho_depth,deptho_depth_hl,        &
+                  deptho_dz,deptho_dz_hl,dwdx_o,dwdy_o,dudz_o,dvdz_o,ibot,ubot_o,      &
+                  vbot_o,utop_o,vtop_o,cd_water,cdh_water,cdbot_water,wt0_o,wt0rad_o,  &
+                  wt0melt_o,wt0eg_o,wt0fb_o,ws0_o,ws0subsurf_o,wu0_o,wv0_o,zo_o,       &
+                  bf_o,mixdepth_o,mixind_o,rad_o,                                      &
+                  i_u,i_v,fracice,icefg_a,imass,cd_ice,cdbot_ice,                      &
+                  imax,kl,ol)
                   
 implicit none
 
-integer, intent(in) :: imax, kl, mode
+integer, intent(in) :: imax, kl, ol, mode
 integer k, iq, kcount, mcount
 real, intent(in) :: dt
-real, dimension(imax,kl), intent(inout) :: theta,stratcloud,ua,va
-real, dimension(imax,kl), intent(inout) :: qvg,qlg,qfg,ni
+real, dimension(:,:), intent(inout) :: theta,stratcloud,ua,va
+real, dimension(:,:), intent(inout) :: qvg,qlg,qfg,ni
 real, dimension(imax,kl), intent(out) :: kmo
 real, dimension(imax,kl), intent(in) :: zz,zzh
 real, dimension(imax,kl), intent(in) :: shear
-real, dimension(imax,kl), intent(inout) :: tke
-real, dimension(imax,kl), intent(inout) :: eps
+real, dimension(:,:), intent(inout) :: tke, eps
 real, dimension(imax), intent(inout) :: zi,fg,eg
 real, dimension(imax), intent(in) :: cduv,ps,rhos,dx
 real, dimension(imax), intent(out) :: ustar_ave
@@ -195,15 +198,25 @@ real tff, cm12, cm34, ddts
 real wdash_sq, l_on_kz
 logical, dimension(imax) :: mask
 
-integer, intent(in) :: tile
-integer, dimension(imax) :: ibot
-real, dimension(imax,wlev) :: deptho_dz
-real, dimension(imax,2:wlev) :: deptho_dz_hl
-real, dimension(imax,wlev) :: rad_o
-real, dimension(imax) :: cd_water, cdh_water, cdbot_water, wt0rad_o, wt0melt_o, wt0eg_o
-real, dimension(imax,wlev) :: w_t, w_s, w_u, w_v
-real, dimension(imax) :: icefg_a, wt0fb_o, ws0_o, ws0subsurf_o
-real, dimension(imax) :: fracice, i_u, i_v, imass, cd_ice, cdbot_ice
+integer, dimension(imax), intent(in) :: ibot, mixind_o
+real, dimension(imax,ol), intent(in) :: deptho_depth
+real, dimension(imax,ol+1), intent(in) :: deptho_depth_hl
+real, dimension(imax,ol), intent(in) :: deptho_dz
+real, dimension(imax,2:ol), intent(in) :: deptho_dz_hl
+real, dimension(imax,ol), intent(in) :: rad_o
+real, dimension(imax,ol), intent(inout) :: w_t, w_s, w_u, w_v
+real, dimension(imax), intent(inout) :: w_e
+real, dimension(imax), intent(inout) :: ubot_o, vbot_o, utop_o, vtop_o
+real, dimension(imax), intent(in) :: cd_water, cdh_water, cdbot_water
+real, dimension(imax), intent(in) :: wt0rad_o, wt0melt_o, wt0eg_o, wt0fb_o, ws0subsurf_o
+real, dimension(imax), intent(inout) :: wu0_o, wv0_o, wt0_o
+real, dimension(imax), intent(in) :: ws0_o, zo_o
+real, dimension(imax,ol), intent(in) :: dwdx_o, dwdy_o, dudz_o, dvdz_o
+real, dimension(imax), intent(in) :: bf_o, mixdepth_o
+real, dimension(imax), intent(inout) :: i_u, i_v
+real, dimension(imax), intent(in) :: fracice
+real, dimension(imax), intent(in) :: icefg_a, imass, cd_ice, cdbot_ice
+real, dimension(imax,ol), intent(inout) :: w_tke, w_eps
 logical, dimension(imax), intent(in) :: land
 
 cm12 = 1./sqrt(cm0)
@@ -274,13 +287,6 @@ end do
 ustar_ave(:) = 0.
 fg_ave(:) = 0.
 
-if ( mode==2 .or. mode==3 ) then
-  call unpack_coupled(deptho_dz,deptho_dz_hl,rad_o,                   &
-                      w_t,w_s,w_u,w_v,cd_water,cdh_water,cdbot_water, &
-                      wt0rad_o,wt0melt_o,wt0eg_o,                     &
-                      icefg_a,wt0fb_o,ws0_o,ws0subsurf_o,i_u,i_v,     &
-                      imass,fracice,cd_ice,cdbot_ice,ibot,imax,tile)
-end if
 
 ! Main loop to prevent time splitting errors
 mcount = int(dt/(min(maxdts,12./max(m0,0.1))+0.01)) + 1
@@ -299,7 +305,17 @@ do kcount = 1,mcount
   wtv0 = wt0 + theta(:,1)*0.61*wq0 ! thetav flux
   
   ! Update momentum flux
-  ustar = sqrt(cduv*sqrt(ua(:,1)**2+va(:,1)**2))  
+  if ( mode==2 .or. mode==3 ) then
+    ! atmosphere + iocean  
+    where ( land(1:imax) )  
+      ustar = sqrt(cduv*sqrt(ua(:,1)**2+va(:,1)**2))  
+    elsewhere  
+      ustar = sqrt(cduv*sqrt((ua(:,1)-w_u(:,1))**2+(va(:,1)-w_v(:,1))**2))    
+    end where  
+  else  
+    ! atmosphere  
+    ustar = sqrt(cduv*sqrt(ua(:,1)**2+va(:,1)**2))  
+  end if  
   wstar = max(grav*zi*max(wtv0,0.)/thetav(:,1),1.e-10)**(1./3.)   
   
   ! Calculate non-local mass-flux terms for theta_l and qtot
@@ -358,18 +374,26 @@ do kcount = 1,mcount
                      ddts,cm34,imax,kl)
   
   if ( mode==2 .or. mode==3 ) then
+    ! atmosphere + ocean version  
     call update_coupled(thetal,qvg,qlg,qfg,ni,stratcloud,       &
                         ua,va,tlup,qvup,qlup,qfup,niup,cfup,    &
                         fg,eg,rhos,ustar,cduv,tke,eps,          &
                         mflx,fzzh,idzp,idzm,dz_hl,rhoa(:,1),    &
                         dz_fl(:,1),deptho_dz,deptho_dz_hl,      &
-                        rad_o,w_t,w_s,w_u,w_v,cd_water,         &
-                        cdh_water,cdbot_water,wt0rad_o,         &
+                        deptho_depth,deptho_depth_hl,           &
+                        rad_o,w_t,w_s,w_u,w_v,w_e,              &
+                        ubot_o,vbot_o,utop_o,vtop_o,            &
+                        dwdx_o,dwdy_o,dudz_o,dvdz_o,            &
+                        cd_water,cdh_water,                     &
+                        cdbot_water,wt0rad_o,                   &
                         wt0melt_o,wt0eg_o,icefg_a,wt0fb_o,      &
                         ws0_o,ws0subsurf_o,i_u,i_v,imass,       &
                         fracice,cd_ice,cdbot_ice,ibot,land,     &
-                        sigkap,ddts,imax,kl,tile)  
+                        wu0_o,wv0_o,zo_o,bf_o,                  &
+                        mixdepth_o,mixind_o,wt0_o,              &
+                        w_tke,w_eps,sigkap,ddts,imax,kl,ol)  
   else
+    ! atmosphere only version  
     call update_atmosphere(thetal,qvg,qlg,qfg,ni,stratcloud,     &
                            ua,va,tlup,qvup,qlup,qfup,niup,cfup,  &
                            fg,eg,rhos,ustar,cduv,tke,eps,        &
@@ -479,12 +503,6 @@ do kcount = 1,mcount
       
   end select
 
-    
-  if ( mode==2 .or. mode==3 ) then
-    call pack_coupled_ts(w_t,w_s,imax,tile)
-  end if
-
-  
 end do ! kcount loop
 
 
@@ -497,7 +515,6 @@ end do
 
 
 if ( mode==2 .or. mode==3 ) then
-  call pack_coupled_uv(w_u,w_v,i_u,i_v,imax,tile)  
   fg = fg_ave
 end if
 
@@ -1036,140 +1053,6 @@ ustar = sqrt(cduv*sqrt(ua(:,1)**2+va(:,1)**2))
 return
 end subroutine update_atmosphere
 
-subroutine unpack_coupled(deptho_dz,deptho_dz_hl,rad_o,                   &
-                          w_t,w_s,w_u,w_v,cd_water,cdh_water,cdbot_water, &
-                          wt0rad_o,wt0melt_o,wt0eg_o,                     &
-                          icefg_a,wt0fb_o,ws0_o,ws0subsurf_o,i_u,i_v,     &
-                          imass,fracice,cd_ice,cdbot_ice,ibot,imax,tile)
-
-use mlo_ctrl, only : mloexport, mloexpdep, mlodiag, mloexpice, mlodiagice, wlev, &
-                     water_g, dgwater_g, ice_g, dgice_g, depth_g, minwater,      &
-                     delwater
-
-implicit none
-
-integer, intent(in) :: imax, tile
-integer, dimension(imax), intent(out) :: ibot
-integer k
-real, dimension(imax,wlev), intent(out) :: deptho_dz
-real, dimension(imax,2:wlev), intent(out) :: deptho_dz_hl
-real, dimension(imax,wlev), intent(out) :: rad_o
-real, dimension(imax), intent(out) :: cd_water, cdh_water, cdbot_water, wt0rad_o, wt0melt_o, wt0eg_o
-real, dimension(imax,wlev), intent(out) :: w_t, w_s, w_u, w_v
-real, dimension(imax), intent(out) :: icefg_a, wt0fb_o, ws0_o, ws0subsurf_o, fracice
-real, dimension(imax), intent(out) :: i_u, i_v, imass, cd_ice, cdbot_ice
-real, dimension(imax) :: rbot, neta, deptho_max, d_zcr
-
-neta = 0.
-call mloexport("eta",neta,0,0,water_g(tile),depth_g(tile))
-deptho_max = 0.
-call mloexpdep("depth_hl",deptho_max,wlev+1,0,depth_g(tile))
-
-d_zcr = max( 1. + max(neta,-delwater)/max(deptho_max,1.e-4), minwater/max(deptho_max,1.e-4) )
-
-do k = 1,wlev
-  call mloexpdep("depth_dz_fl",deptho_dz(:,k),k,0,depth_g(tile))
-  deptho_dz(:,k) = deptho_dz(:,k)*d_zcr
-end do
-do k = 2,wlev
-  call mloexpdep("depth_dz_hl",deptho_dz_hl(:,k),k,0,depth_g(tile))
-  deptho_dz_hl(:,k) = deptho_dz_hl(:,k)*d_zcr
-end do
-
-cd_water = 0.
-cdh_water = 0.
-cdbot_water = 0.
-wt0rad_o = 0.
-wt0melt_o = 0.
-wt0eg_o = 0.
-wt0fb_o = 0.
-ws0_o = 0.
-ws0subsurf_o = 0.
-call mlodiag("cd",cd_water,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("cdh",cdh_water,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("cd_bot",cdbot_water,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("wt0_rad",wt0rad_o,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("wt0_melt",wt0melt_o,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("wt0_eg",wt0eg_o,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("wt0_fb",wt0fb_o,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("ws0",ws0_o,0,0,dgwater_g(tile),depth_g(tile))
-call mlodiag("ws0_subsurf",ws0subsurf_o,0,0,dgwater_g(tile),depth_g(tile))
-
-w_t = 0.
-w_s = 0.
-w_u = 0.
-w_v = 0.
-do k = 1,wlev
-  call mloexport("temp",w_t(:,k),k,0,water_g(tile),depth_g(tile))
-  call mloexport("sal",w_s(:,k),k,0,water_g(tile),depth_g(tile))
-  call mloexport("u",w_u(:,k),k,0,water_g(tile),depth_g(tile))
-  call mloexport("v",w_v(:,k),k,0,water_g(tile),depth_g(tile))
-  call mlodiag("rad",rad_o(:,k),k,0,dgwater_g(tile),depth_g(tile))
-end do
-
-rbot = 0.
-call mloexport("ibot",rbot,0,0,water_g(tile),depth_g(tile))
-ibot = nint(rbot)
-
-i_u = 0.
-i_v = 0.
-fracice = 0.
-call mloexpice("u",i_u,0,ice_g(tile),depth_g(tile))
-call mloexpice("v",i_v,0,ice_g(tile),depth_g(tile))
-call mloexpice("fracice",fracice,0,ice_g(tile),depth_g(tile))
-
-icefg_a = 0.
-imass = 100.
-cd_ice = 0.
-cdbot_ice = 0.
-call mlodiagice("fg",icefg_a,0,dgice_g(tile),depth_g(tile))
-call mlodiagice("mass",imass,0,dgice_g(tile),depth_g(tile))
-call mlodiagice("cd",cd_ice,0,dgice_g(tile),depth_g(tile))
-call mlodiagice("cd_bot",cdbot_ice,0,dgice_g(tile),depth_g(tile))
-
-return
-end subroutine unpack_coupled
-
-subroutine pack_coupled_ts(w_t,w_s,imax,tile)
-
-use mlo_ctrl, only : mloimport, mloimpice, wlev, water_g, depth_g
-
-implicit none
-
-integer, intent(in) :: tile, imax
-integer k
-real, dimension(imax,wlev), intent(in) :: w_t, w_s
-
-do k = 1,wlev
-  call mloimport("temp",w_t(:,k),k,0,water_g(tile),depth_g(tile))
-  call mloimport("sal",w_s(:,k),k,0,water_g(tile),depth_g(tile))
-end do
-
-return
-end subroutine pack_coupled_ts
-
-subroutine pack_coupled_uv(w_u,w_v,i_u,i_v,imax,tile)
-
-use mlo_ctrl, only : mloimport, mloimpice, wlev, water_g, ice_g, depth_g
-
-implicit none
-
-integer, intent(in) :: tile, imax
-integer k
-real, dimension(imax,wlev), intent(in) :: w_u, w_v
-real, dimension(imax), intent(in) :: i_u, i_v
-
-do k = 1,wlev
-  call mloimport("u",w_u(:,k),k,0,water_g(tile),depth_g(tile))
-  call mloimport("v",w_v(:,k),k,0,water_g(tile),depth_g(tile))
-end do
-
-call mloimpice("u",i_u,0,ice_g(tile),depth_g(tile))
-call mloimpice("v",i_v,0,ice_g(tile),depth_g(tile))
-
-return
-end subroutine pack_coupled_uv
-
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 ! Update coupled
 
@@ -1178,20 +1061,24 @@ subroutine update_coupled(thetal,qvg,qlg,qfg,ni,stratcloud,       &
                           fg,eg,rhos,ustar,cduv,tke,eps,          &
                           mflx,fzzh,idzp,idzm,dz_hl,rhoa1,        &
                           dz_fl1,deptho_dz,deptho_dz_hl,          &
-                          rad_o,w_t,w_s,w_u,w_v,cd_water,         &
+                          deptho_depth,deptho_depth_hl,           &
+                          rad_o,w_t,w_s,w_u,w_v,w_e,              &
+                          w_ubot,w_vbot,w_utop,w_vtop,            &
+                          w_dwdx,w_dwdy,w_dudz,w_dvdz,            & 
+                          cd_water,                               &
                           cdh_water,cdbot_water,wt0rad_o,         &
                           wt0melt_o,wt0eg_o,icefg_a,wt0fb_o,      &
                           ws0_o,ws0subsurf_o,i_u,i_v,imass,       &
                           fracice,cd_ice,cdbot_ice,ibot,land,     &
-                          sigkap,ddts,imax,kl,tile)
+                          wu0_o,wv0_o,wzo_o,bf_o,                 &
+                          mixdepth_o,mixind_o,wt0_o,              &
+                          tke_o,eps_o,sigkap,ddts,imax,kl,ol)
 
-use mlo_ctrl, only : wlev, mlo_updatekm, dgwater_g,                            &
-                     mlo_updatediag, water_g, turb_g, wrtemp, cp0, depth_g,    &
-                     wrtrho, ice_g, mlocheck, minsfc
-                          
+use mlo_ctrl, only : mlo_updatekm, mlocheck, minsfc, cp0, wrtemp, wrtrho
+
 implicit none
 
-integer, intent(in) :: imax, kl, tile
+integer, intent(in) :: imax, kl, ol
 integer, dimension(imax), intent(in) :: ibot
 integer k, kn, iq
 real, dimension(imax,kl), intent(inout) :: thetal, qvg, qlg, qfg, ni, stratcloud, ua, va
@@ -1204,16 +1091,21 @@ real, dimension(imax,kl) :: bb_a, cc_a, rr
 real, dimension(imax,kl,5) :: dd_a, tt_a
 real, dimension(imax,2:kl) :: qq, aa_a
 real, dimension(imax), intent(in) :: cd_water, cdh_water, cdbot_water, wt0rad_o, wt0melt_o
-real, dimension(imax,wlev), intent(in) :: deptho_dz
-real, dimension(imax,2:wlev), intent(in) :: deptho_dz_hl
-real, dimension(imax,wlev), intent(in) :: rad_o
+real, dimension(imax,ol), intent(in) :: deptho_dz
+real, dimension(imax,2:ol), intent(in) :: deptho_dz_hl
+real, dimension(imax,ol), intent(in) :: deptho_depth
+real, dimension(imax,ol+1), intent(in) :: deptho_depth_hl
+real, dimension(imax,ol), intent(in) :: rad_o
 real, dimension(imax) :: wt0eg_o
-real, dimension(imax,wlev), intent(inout) :: w_t, w_s, w_u, w_v
-real, dimension(imax,wlev) :: km_o, ks_o, rhs_o
-real, dimension(imax,wlev) :: bb_o, cc_o
-real, dimension(imax,2:wlev) :: aa_o
-real, dimension(imax,wlev,2) :: dd_o
-real, dimension(imax,wlev) :: gammas_o
+real, dimension(imax,ol), intent(inout) :: w_t, w_s, w_u, w_v
+real, dimension(imax), intent(inout) :: w_e
+real, dimension(imax,ol), intent(in) :: w_dwdx, w_dwdy, w_dudz, w_dvdz
+real, dimension(imax), intent(inout) :: w_ubot, w_vbot, w_utop, w_vtop
+real, dimension(imax,ol) :: km_o, ks_o, rhs_o
+real, dimension(imax,ol) :: bb_o, cc_o
+real, dimension(imax,2:ol) :: aa_o
+real, dimension(imax,ol,2) :: dd_o
+real, dimension(imax,ol) :: gammas_o
 real, dimension(imax) :: bb_i
 real, dimension(imax,2) :: dd_i
 real, dimension(imax), intent(inout) :: fg, eg, ustar
@@ -1221,12 +1113,18 @@ real, dimension(imax), intent(in) :: rhos, rhoa1, dz_fl1, cduv
 real, dimension(imax), intent(in) :: icefg_a, wt0fb_o, ws0_o, ws0subsurf_o
 real, dimension(imax), intent(in) :: fracice, imass, cd_ice, cdbot_ice
 real, dimension(imax) :: wt0_a, wq0_a, f_ao, f_oa, f_ai, f_ia, f_oi, f_io
-real, dimension(imax) :: wt0_o, wu0_o, wv0_o
-real, dimension(imax) :: fulldeptho, targetdeptho, deltazo
+real, dimension(imax) :: fulldeptho, targetdeptho
 real, dimension(imax), intent(inout) :: i_u, i_v
 real, dimension(imax) :: t1, t3, t4
 real, dimension(kl), intent(in) :: sigkap
 real, intent(in) :: ddts
+real, dimension(imax) :: deltazo
+real, dimension(imax), intent(inout) :: wu0_o, wv0_o
+real, dimension(imax), intent(in) :: wzo_o
+real, dimension(imax), intent(in) :: bf_o, mixdepth_o
+real, dimension(imax), intent(inout) :: wt0_o
+real, dimension(imax,ol), intent(inout) :: tke_o, eps_o
+integer, dimension(imax), intent(in) :: mixind_o
 logical, dimension(imax), intent(in) :: land
 
 call mlocheck("Before coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
@@ -1265,24 +1163,29 @@ dd_o = 0.
 rhs_o = 0.
 
 ! update ocean eddy diffusivity possibly including prognostic tke and eps
-call mlo_updatekm(km_o,ks_o,gammas_o,ddts,0,depth_g(tile),ice_g(tile),dgwater_g(tile),water_g(tile), &
-                  turb_g(tile))
+call mlo_updatekm(km_o,ks_o,gammas_o,ddts,0,                                          &
+                  deptho_depth,deptho_depth_hl,deptho_dz,deptho_dz_hl,ibot,.true.,    &
+                  w_t,w_s,w_u,w_v,w_e,                                                &
+                  w_ubot,w_vbot,w_utop,w_vtop,w_dwdx,w_dwdy,w_dudz,w_dvdz,            &
+                  wu0_o,wv0_o,wzo_o,bf_o,mixdepth_o,mixind_o,                         &
+                  wt0_o,rad_o,tke_o,eps_o)
+
 where ( deptho_dz(:,1)>1.e-4 )
   rhs_o(:,1) = ks_o(:,2)*gammas_o(:,2)/deptho_dz(:,1)
 end where
-do k = 2,wlev-1
+do k = 2,ol-1
   where ( deptho_dz(:,k)>1.e-4 )  
     rhs_o(:,k) = (ks_o(:,k+1)*gammas_o(:,k+1)-ks_o(:,k)*gammas_o(:,k))/deptho_dz(:,k)
   end where  
 end do
-where ( deptho_dz(:,wlev)>1.e-4 )
-  rhs_o(:,wlev) = -ks_o(:,wlev)*gammas_o(:,wlev)/deptho_dz(:,wlev)
+where ( deptho_dz(:,ol)>1.e-4 )
+  rhs_o(:,ol) = -ks_o(:,ol)*gammas_o(:,ol)/deptho_dz(:,ol)
 end where
 
 where ( deptho_dz(:,2)*deptho_dz(:,1)>1.e-4 )
   cc_o(:,1) = -ddts*ks_o(:,2)/(deptho_dz_hl(:,2)*deptho_dz(:,1))
 end where
-do k = 2,wlev-1
+do k = 2,ol-1
   where ( deptho_dz(:,k)*deptho_dz(:,k)>1.e-4 )
     aa_o(:,k) = -ddts*ks_o(:,k)/(deptho_dz_hl(:,k)*deptho_dz(:,k))
   end where
@@ -1290,8 +1193,8 @@ do k = 2,wlev-1
     cc_o(:,k) = -ddts*ks_o(:,k+1)/(deptho_dz_hl(:,k+1)*deptho_dz(:,k))
   end where  
 end do
-where ( deptho_dz(:,wlev)*deptho_dz(:,wlev)>1.e-4 )
-  aa_o(:,wlev) = -ddts*ks_o(:,wlev)/(deptho_dz_hl(:,wlev)*deptho_dz(:,wlev))
+where ( deptho_dz(:,ol)*deptho_dz(:,ol)>1.e-4 )
+  aa_o(:,ol) = -ddts*ks_o(:,ol)/(deptho_dz_hl(:,ol)*deptho_dz(:,ol))
 end where
 
 
@@ -1343,17 +1246,17 @@ dd_o(:,1,1) = w_t(:,1)
 where ( deptho_dz(:,1)>1.e-4 )
   dd_o(:,1,1) = dd_o(:,1,1) + ddts*rhs_o(:,1) - ddts*rad_o(:,1)/deptho_dz(:,1)
 end where
-do k = 2,wlev-1
+do k = 2,ol-1
   bb_o(:,k) = 1. - aa_o(:,k) - cc_o(:,k)
   dd_o(:,k,1) = w_t(:,k) 
   where ( deptho_dz(:,k)>1.e-4 )
     dd_o(:,k,1) = dd_o(:,k,1) + ddts*rhs_o(:,k) - ddts*rad_o(:,k)/deptho_dz(:,k)
   end where
 end do
-bb_o(:,wlev) = 1. - aa_o(:,wlev)
-dd_o(:,wlev,1) = w_t(:,wlev)
-where ( deptho_dz(:,wlev)>1.e-4 )
-  dd_o(:,wlev,1) = dd_o(:,wlev,1) + ddts*rhs_o(:,wlev) - ddts*rad_o(:,wlev)/deptho_dz(:,wlev)
+bb_o(:,ol) = 1. - aa_o(:,ol)
+dd_o(:,ol,1) = w_t(:,ol)
+where ( deptho_dz(:,ol)>1.e-4 )
+  dd_o(:,ol,1) = dd_o(:,ol,1) + ddts*rhs_o(:,ol) - ddts*rad_o(:,ol)/deptho_dz(:,ol)
 end where
 where ( .not.land(1:imax) )
   bb_o(:,1) = bb_o(:,1) + ddts*t1(:)*(1.-fracice(:))/(wrtrho*cp0*deptho_dz(:,1))
@@ -1369,7 +1272,7 @@ end where
 call solve_sherman_morrison(aa_a,bb_a,cc_a,dd_a(:,:,1),tt_a(:,:,1),  &
                             aa_o,bb_o,cc_o,dd_o(:,:,1),w_t,          &
                             f_ao,f_oa,                               &
-                            imax,kl,wlev) 
+                            imax,kl,ol) 
 do k = 1,kl
   kn = kl - k + 1
   thetal(:,k) = tt_a(:,kn,1)
@@ -1383,7 +1286,6 @@ where ( .not.land(1:imax) )
   wt0_o = wt0rad_o + wt0melt_o + wt0eg_o + wt0fb_o &
          + (1.-fracice)*t1*(w_t(:,1)+wrtemp-thetal(:,1)-sigkap(1)*(lv*qlg(:,1)+ls*qfg(:,1))/cp)/(wrtrho*cp0)
 end where 
-call mlo_updatediag("wt0",wt0_o,0,dgwater_g(tile),depth_g(tile))
 
 
 !------------------------------------------------------------------------------
@@ -1494,7 +1396,7 @@ where ( deptho_dz(:,2)*deptho_dz(:,1)>1.e-4 )
   cc_o(:,1) = -ddts*ks_o(:,2)/(deptho_dz_hl(:,2)*deptho_dz(:,1))
 end where
 bb_o(:,1) = 1. - cc_o(:,1)
-do k = 2,wlev-1
+do k = 2,ol-1
   where ( deptho_dz(:,k-1)*deptho_dz(:,k)>1.e-4 )  
     aa_o(:,k) = -ddts*ks_o(:,k)/(deptho_dz_hl(:,k)*deptho_dz(:,k)) 
   end where
@@ -1503,16 +1405,16 @@ do k = 2,wlev-1
   end where
   bb_o(:,k) = 1. - aa_o(:,k) - cc_o(:,k)
 end do
-where ( deptho_dz(:,wlev-1)*deptho_dz(:,wlev)>1.e-4 )
-  aa_o(:,wlev) = -ddts*ks_o(:,wlev)/(deptho_dz_hl(:,wlev)*deptho_dz(:,wlev))
+where ( deptho_dz(:,ol-1)*deptho_dz(:,ol)>1.e-4 )
+  aa_o(:,ol) = -ddts*ks_o(:,ol)/(deptho_dz_hl(:,ol)*deptho_dz(:,ol))
 end where
-bb_o(:,wlev) = 1. - aa_o(:,wlev)
+bb_o(:,ol) = 1. - aa_o(:,ol)
 
 
 ! sal - ocean
 fulldeptho = 0.
 targetdeptho = min( minsfc, sum( deptho_dz, dim=2 ) )
-do k = 1,wlev
+do k = 1,ol
   !dd_o(:,k,1) = w_s(:,k) + ddts*rhs_o(:,k)*ws0_o
   dd_o(:,k,1) = w_s(:,k)
   where ( deptho_dz(:,k)>1.e-4 )
@@ -1527,14 +1429,14 @@ where ( .not.land(1:imax) )
   !dd_o(:,1,1) = dd_o(:,1,1) - ddts*ws0_o/deptho_dz(:,1)
   bb_o(:,1) = bb_o(:,1) + ddts*ws0_o/deptho_dz(:,1)
 end where
-call thomas(w_s,aa_o(:,2:wlev),bb_o(:,1:wlev),cc_o(:,1:wlev-1),dd_o(:,1:wlev,1),imax,wlev)
+call thomas(w_s,aa_o(:,2:ol),bb_o(:,1:ol),cc_o(:,1:ol-1),dd_o(:,1:ol,1),imax,ol)
 
 ! recalculate bb_o after salinity
 !b_o(:,1) = 1. - cc_o(:,1)
-!do k = 2,wlev-1
+!do k = 2,ol-1
 !  bb_o(:,k) = 1. - aa_o(:,k) - cc_o(:,k)
 !end do
-!bb_o(:,wlev) = 1. - aa_o(:,wlev)
+!bb_o(:,ol) = 1. - aa_o(:,ol)
 
 !------------------------------------------------------------------------------
 
@@ -1564,7 +1466,7 @@ where ( deptho_dz(:,2)*deptho_dz(:,1) > 1.e-4 )
   cc_o(:,1) = -ddts*km_o(:,2)/(deptho_dz_hl(:,2)*deptho_dz(:,1))
 end where
 bb_o(:,1) = 1. - cc_o(:,1)
-do k = 2,wlev-1
+do k = 2,ol-1
   where ( deptho_dz(:,k-1)*deptho_dz(:,k) > 1.e-4 )  
     aa_o(:,k) = -ddts*km_o(:,k)/(deptho_dz_hl(:,k)*deptho_dz(:,k)) 
   end where
@@ -1573,10 +1475,10 @@ do k = 2,wlev-1
   end where
   bb_o(:,k) = 1. - aa_o(:,k) - cc_o(:,k)
 end do
-where ( deptho_dz(:,wlev-1)*deptho_dz(:,wlev) > 1.e-4 )
-  aa_o(:,wlev) = -ddts*km_o(:,wlev)/(deptho_dz_hl(:,wlev)*deptho_dz(:,wlev))
+where ( deptho_dz(:,ol-1)*deptho_dz(:,ol) > 1.e-4 )
+  aa_o(:,ol) = -ddts*km_o(:,ol)/(deptho_dz_hl(:,ol)*deptho_dz(:,ol))
 end where
-bb_o(:,wlev) = 1. - aa_o(:,wlev)
+bb_o(:,ol) = 1. - aa_o(:,ol)
 where ( .not.land(1:imax) )
   bb_o(:,1) = bb_o(:,1) + ddts*(t1(:)*(1.-fracice(:))+t4(:)*fracice(:))/(wrtrho*deptho_dz(:,1))
 end where
@@ -1613,7 +1515,7 @@ do k = 1,kl
   dd_a(:,k,1) = ua(:,kn)
   dd_a(:,k,2) = va(:,kn)
 end do
-do k = 1,wlev
+do k = 1,ol
   dd_o(:,k,1) = w_u(:,k)
   dd_o(:,k,2) = w_v(:,k)
 end do
@@ -1631,7 +1533,7 @@ call solve_sherman_morrison(aa_a,bb_a,cc_a,dd_a(:,:,1),dd_a(:,:,2),  &
                             i_u,i_v,                                 &
                             f_ao,f_oa,f_ai,f_ia,                     &
                             f_oi,f_io,                               &
-                            imax,kl,wlev) 
+                            imax,kl,ol) 
 do k = 1,kl
   kn = kl - k + 1
   ua(:,k) = tt_a(:,kn,1)
@@ -1651,8 +1553,6 @@ wu0_o = -(1.-fracice)*rhoa1*cd_water*(ua(:,1)-w_u(:,1))/wrtrho
 wv0_o = -(1.-fracice)*rhoa1*cd_water*(va(:,1)-w_v(:,1))/wrtrho
 wu0_o = wu0_o + fracice*cdbot_ice*(w_u(:,1)-i_u(:))
 wv0_o = wv0_o + fracice*cdbot_ice*(w_v(:,1)-i_v(:))
-call mlo_updatediag("wu0",wu0_o,0,dgwater_g(tile),depth_g(tile))
-call mlo_updatediag("wv0",wv0_o,0,dgwater_g(tile),depth_g(tile))
 
 call mlocheck("Coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
               water_v=w_v,ice_u=i_u,ice_v=i_v)
@@ -1666,24 +1566,24 @@ end subroutine update_coupled
 subroutine solve_sherman_morrison_2(aa_a,bb_a,cc_a,dd_a,tt_a, &
                                     aa_o,bb_o,cc_o,dd_o,tt_o, &
                                     f_ao,f_oa,                &
-                                    imax,kl,wlev)
+                                    imax,kl,ol)
 
 implicit none
 
-integer, intent(in) :: imax, kl, wlev
+integer, intent(in) :: imax, kl, ol
 integer k
 real, dimension(imax,2:kl), intent(in) :: aa_a
 real, dimension(imax,kl), intent(in) :: bb_a, dd_a
 real, dimension(imax,kl-1), intent(in) :: cc_a
 real, dimension(imax,kl), intent(out) :: tt_a
-real, dimension(imax,2:wlev), intent(in) :: aa_o
-real, dimension(imax,wlev), intent(in) :: bb_o, dd_o
-real, dimension(imax,wlev-1), intent(in) :: cc_o
-real, dimension(imax,wlev), intent(out) :: tt_o
-real, dimension(imax,2:kl+wlev) :: aad
-real, dimension(imax,kl+wlev) :: bbd, ddd
-real, dimension(imax,kl+wlev-1) :: ccd
-real, dimension(imax,kl+wlev) :: xx
+real, dimension(imax,2:ol), intent(in) :: aa_o
+real, dimension(imax,ol), intent(in) :: bb_o, dd_o
+real, dimension(imax,ol-1), intent(in) :: cc_o
+real, dimension(imax,ol), intent(out) :: tt_o
+real, dimension(imax,2:kl+ol) :: aad
+real, dimension(imax,kl+ol) :: bbd, ddd
+real, dimension(imax,kl+ol-1) :: ccd
+real, dimension(imax,kl+ol) :: xx
 real, dimension(imax), intent(in) :: f_ao, f_oa
 
 ! Atmosphere and ocean (no sea-ice) large tridiagonal matrix
@@ -1716,24 +1616,24 @@ aad(:,kl+1) = f_oa
 bbd(:,kl+1) = bb_o(:,1)
 ccd(:,kl+1) = cc_o(:,1)
 ddd(:,kl+1) = dd_o(:,1)
-do k = 2,wlev-1
+do k = 2,ol-1
   aad(:,kl+k) = aa_o(:,k)
   bbd(:,kl+k) = bb_o(:,k)
   ccd(:,kl+k) = cc_o(:,k)
   ddd(:,kl+k) = dd_o(:,k)
 end do
-aad(:,kl+wlev) = aa_o(:,wlev)
-bbd(:,kl+wlev) = bb_o(:,wlev)
-ddd(:,kl+wlev) = dd_o(:,wlev)
+aad(:,kl+ol) = aa_o(:,ol)
+bbd(:,kl+ol) = bb_o(:,ol)
+ddd(:,kl+ol) = dd_o(:,ol)
 
 ! pure tridiagonal matrix for atmosphere and ocean (no sea-ice)
-call thomas(xx(:,1:kl+wlev),aad(:,2:kl+wlev),bbd(:,1:kl+wlev),ccd(:,1:kl+wlev-1),ddd(:,1:kl+wlev),imax,kl+wlev)
+call thomas(xx(:,1:kl+ol),aad(:,2:kl+ol),bbd(:,1:kl+ol),ccd(:,1:kl+ol-1),ddd(:,1:kl+ol),imax,kl+ol)
 
 ! Unpack solution
 do k = 1,kl
   tt_a(:,k) = xx(:,k)
 end do
-do k = 1,wlev
+do k = 1,ol
   tt_o(:,k) = xx(:,kl+k)
 end do
 
@@ -1748,28 +1648,28 @@ subroutine solve_sherman_morrison_3(aa_a,bb_a,cc_a,dd_au,dd_av, &
                                     tt_iu,tt_iv,                &
                                     f_ao,f_oa,f_ai,f_ia,        &
                                     f_oi,f_io,                  &
-                                    imax,kl,wlev)
+                                    imax,kl,ol)
 
 implicit none
 
-integer, intent(in) :: imax, kl, wlev
+integer, intent(in) :: imax, kl, ol
 integer k, n
 real, dimension(imax,2:kl), intent(in) :: aa_a
 real, dimension(imax,kl), intent(in) :: bb_a, dd_au, dd_av
 real, dimension(imax,kl-1), intent(in) :: cc_a
 real, dimension(imax,kl), intent(out) :: tt_au, tt_av
-real, dimension(imax,2:wlev), intent(in) :: aa_o
-real, dimension(imax,wlev), intent(in) :: bb_o, dd_ou, dd_ov
-real, dimension(imax,wlev-1), intent(in) :: cc_o
-real, dimension(imax,wlev), intent(out) :: tt_ou, tt_ov
+real, dimension(imax,2:ol), intent(in) :: aa_o
+real, dimension(imax,ol), intent(in) :: bb_o, dd_ou, dd_ov
+real, dimension(imax,ol-1), intent(in) :: cc_o
+real, dimension(imax,ol), intent(out) :: tt_ou, tt_ov
 real, dimension(imax), intent(in) :: bb_i, dd_iu, dd_iv
 real, dimension(imax), intent(out) :: tt_iu, tt_iv
-real, dimension(imax,2:kl+wlev+1) :: aad
-real, dimension(imax,kl+wlev+1) :: bbd
-real, dimension(imax,kl+wlev) :: ccd
-real, dimension(imax,kl+wlev+1,3) :: ddd
-real, dimension(imax,kl+wlev+1) :: uu, vv
-real, dimension(imax,kl+wlev+1,3) :: yy
+real, dimension(imax,2:kl+ol+1) :: aad
+real, dimension(imax,kl+ol+1) :: bbd
+real, dimension(imax,kl+ol) :: ccd
+real, dimension(imax,kl+ol+1,3) :: ddd
+real, dimension(imax,kl+ol+1) :: uu, vv
+real, dimension(imax,kl+ol+1,3) :: yy
 real, dimension(imax), intent(in) :: f_ao, f_oa, f_ai, f_ia, f_oi, f_io
 real, dimension(imax,3) :: tmp
 
@@ -1835,40 +1735,40 @@ bbd(:,kl+1) = bb_o(:,1) + f_oi*f_io ! due to u v^T matrix
 ccd(:,kl+1) = cc_o(:,1)
 ddd(:,kl+1,1) = dd_ou(:,1)
 ddd(:,kl+1,2) = dd_ov(:,1)
-do k = 2,wlev-1
+do k = 2,ol-1
   aad(:,kl+k) = aa_o(:,k)
   bbd(:,kl+k) = bb_o(:,k)
   ccd(:,kl+k) = cc_o(:,k)
   ddd(:,kl+k,1) = dd_ou(:,k)
   ddd(:,kl+k,2) = dd_ov(:,k)
 end do
-aad(:,kl+wlev) = aa_o(:,wlev)
-bbd(:,kl+wlev) = bb_o(:,wlev)
-ccd(:,kl+wlev) = 0.
-ddd(:,kl+wlev,1) = dd_ou(:,wlev)
-ddd(:,kl+wlev,2) = dd_ov(:,wlev)
-aad(:,kl+wlev+1) = 0.
-bbd(:,kl+wlev+1) = bb_i(:) + 1. ! note +1. due to u v^T matrix
-ddd(:,kl+wlev+1,1) = dd_iu(:)
-ddd(:,kl+wlev+1,2) = dd_iv(:)
+aad(:,kl+ol) = aa_o(:,ol)
+bbd(:,kl+ol) = bb_o(:,ol)
+ccd(:,kl+ol) = 0.
+ddd(:,kl+ol,1) = dd_ou(:,ol)
+ddd(:,kl+ol,2) = dd_ov(:,ol)
+aad(:,kl+ol+1) = 0.
+bbd(:,kl+ol+1) = bb_i(:) + 1. ! note +1. due to u v^T matrix
+ddd(:,kl+ol+1,1) = dd_iu(:)
+ddd(:,kl+ol+1,2) = dd_iv(:)
 
 ! Construct u and v
 uu(:,:) = 0.
 uu(:,kl) = f_ai
 uu(:,kl+1) = f_oi
-uu(:,kl+wlev+1) = -1.
+uu(:,kl+ol+1) = -1.
 vv(:,:) = 0.
 vv(:,kl) = -f_ia
 vv(:,kl+1) = -f_io
-vv(:,kl+wlev+1) = 1.
+vv(:,kl+ol+1) = 1.
 ddd(:,:,3) = uu(:,:)
 
 ! Solve A' y = d  and  A' q = u for combined atmosphere, ocean and sea-ice
-call thomas(yy(:,1:kl+wlev+1,1:3),aad(:,2:kl+wlev+1),bbd(:,1:kl+wlev+1),ccd(:,1:kl+wlev),ddd(:,1:kl+wlev+1,1:3),imax,kl+wlev+1,3)
+call thomas(yy(:,1:kl+ol+1,1:3),aad(:,2:kl+ol+1),bbd(:,1:kl+ol+1),ccd(:,1:kl+ol),ddd(:,1:kl+ol+1,1:3),imax,kl+ol+1,3)
 
 ! Solve for x = y - {(v^t y)/(1 + (v^t q))} q
 do n = 1,3
-  tmp(:,n) = vv(:,kl)*yy(:,kl,n) + vv(:,kl+1)*yy(:,kl+1,n) + vv(:,kl+wlev+1)*yy(:,kl+wlev+1,n)
+  tmp(:,n) = vv(:,kl)*yy(:,kl,n) + vv(:,kl+1)*yy(:,kl+1,n) + vv(:,kl+ol+1)*yy(:,kl+ol+1,n)
 end do
 
 ! Unpack solution
@@ -1876,12 +1776,12 @@ do k = 1,kl
   tt_au(:,k) = yy(:,k,1) - yy(:,k,3)*tmp(:,1)/(1.+tmp(:,3))
   tt_av(:,k) = yy(:,k,2) - yy(:,k,3)*tmp(:,2)/(1.+tmp(:,3))
 end do
-do k = 1,wlev
+do k = 1,ol
   tt_ou(:,k) = yy(:,kl+k,1) - yy(:,kl+k,3)*tmp(:,1)/(1.+tmp(:,3))
   tt_ov(:,k) = yy(:,kl+k,2) - yy(:,kl+k,3)*tmp(:,2)/(1.+tmp(:,3))
 end do
-tt_iu(:) = yy(:,kl+wlev+1,1) - yy(:,kl+wlev+1,3)*tmp(:,1)/(1.+tmp(:,3))
-tt_iv(:) = yy(:,kl+wlev+1,2) - yy(:,kl+wlev+1,3)*tmp(:,2)/(1.+tmp(:,3))
+tt_iu(:) = yy(:,kl+ol+1,1) - yy(:,kl+ol+1,3)*tmp(:,1)/(1.+tmp(:,3))
+tt_iv(:) = yy(:,kl+ol+1,2) - yy(:,kl+ol+1,3)*tmp(:,2)/(1.+tmp(:,3))
 
 return
 end subroutine solve_sherman_morrison_3
