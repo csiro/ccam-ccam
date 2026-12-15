@@ -292,41 +292,47 @@ real, dimension(imax) :: i_u, i_v
 real, dimension(imax) :: icefg_a, imass, cd_ice, cdbot_ice
 real rong
 
-
-! Set-up potential temperature transforms
-rong = rdry/grav
-do k = 1,kl
-  delh(k)   = -rong*dsig(k)/sig(k)  ! sign of delh defined so always +ve
-  sigkap(k) = sig(k)**(-rdry/cp)
-end do      ! k loop
-
-! Evaluate EDMF scheme
-select case(nvmix)
-  case(6)  
-    select case(nlocal)
-      case(0) ! atm only, no counter gradient
-        nlocal_mode = 1
-      case(7) ! atm only, mass-flux counter gradient
-        nlocal_mode = 0
-      case default
-        write(6,*) "ERROR: Invalid nlocal = ",nlocal
-        stop -1
-    end select
-  case(9)
-    select case(nlocal)
-      case(0) ! coupled atm-ocn, no counter gradient
-        nlocal_mode = 3
-      case(7) ! coupled atm-ocn, mass-flux counter gradient
-        nlocal_mode = 2
-      case default
-        write(6,*) "ERROR: Invalid nlocal = ",nlocal
-        stop -1
-    end select
-end select
-
+!$omp do schedule(static) private(js,je,k,rong,delh,sigkap,nlocal_mode,dx,zg,zh) &
+!$omp   private(rhos,lqg,lqfg,lqlg,lni,lstratcloud,ltke,leps,lshear,lu,lv,rhs)   &
+!$omp   private(w_e,deptho_max,deptho_depth,deptho_depth_hl,deptho_dz_hl)        &
+!$omp   private(w_t,w_s,w_u,w_v,dwdx_o,dwdy_o,ibot,ubot_o,vbot_o,utop_o,vtop_o)  &
+!$omp   private(cd_water,cdh_water,cdbot_water,wt0_o,wt0rad_o,wt0melt_o,wt0eg_o) &
+!$omp   private(wt0fb_o,ws0_o,ws0subsurf_o,wu0_o,wv0_o,zo_o,rad_o,w_tke,w_eps)   &
+!$omp   private(i_u,i_v,icefg_a,imass,cd_ice,cdbot_ice,rbot,lrho)  
 do tile = 1,ntiles
   js = (tile-1)*imax + 1
   je = tile*imax
+  
+  ! Set-up potential temperature transforms
+  rong = rdry/grav
+  do k = 1,kl
+    delh(k)   = -rong*dsig(k)/sig(k)  ! sign of delh defined so always +ve
+    sigkap(k) = sig(k)**(-rdry/cp)
+  end do      ! k loop
+
+  ! Evaluate EDMF scheme
+  select case(nvmix)
+    case(6)  
+      select case(nlocal)
+        case(0) ! atm only, no counter gradient
+          nlocal_mode = 1
+        case(7) ! atm only, mass-flux counter gradient
+          nlocal_mode = 0
+        case default
+          write(6,*) "ERROR: Invalid nlocal = ",nlocal
+          stop -1
+      end select
+    case(9)
+      select case(nlocal)
+        case(0) ! coupled atm-ocn, no counter gradient
+          nlocal_mode = 3
+        case(7) ! coupled atm-ocn, mass-flux counter gradient
+          nlocal_mode = 2
+        case default
+          write(6,*) "ERROR: Invalid nlocal = ",nlocal
+          stop -1
+      end select
+  end select
 
   ! estimate grid spacing for scale aware MF
   dx(:) = ds/em(js:je)
@@ -537,6 +543,7 @@ do tile = 1,ntiles
   end if
   
 end do ! tile = 1,ntiles
+!$omp end do nowait
 
 return
 end subroutine tkeeps_work

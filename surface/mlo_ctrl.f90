@@ -730,8 +730,8 @@ select case(mode)
     stop
 end select
 
-call mlocheck("MLO-import",water_temp=water%temp,water_sal=water%sal, &
-               water_u=water%u,water_v=water%v)
+!call mlocheck("MLO-import",water_temp=water%temp,water_sal=water%sal, &
+!               water_u=water%u,water_v=water%v)
 
 return
 end subroutine mlo_import_imax

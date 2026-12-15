@@ -793,7 +793,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           fthru = 0.
           nfout = 0.
           nfthru = 0.
-          qnew = qrz(iq,k) + fluxin(iq)/rho(iq,k)  
+          qnew = qrz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))
           if ( qnew > 1.e-8 ) then  
             xlambdar = (pi*rhowater*nrz(iq,k)/qnew)**(1./3.)   !zx
             n0_r = nrz(iq,k)*xlambdar
@@ -862,7 +862,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           fthru = 0.
           nfout = 0.
           nfthru = 0.
-          qnew = qsz(iq,k) + fluxin(iq)/rho(iq,k)  
+          qnew = qsz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))
           if ( qnew > 1.e-8 ) then
             ! Zhao 2022 - Row 2 Table 2 or Lin 2011 - Formula A3
             xlambdas = (am_s(iq,k)*gam_ss(iq,k)*nsz(iq,k)/qnew)**(1./bm_s(iq,k))
@@ -938,7 +938,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           fthru = 0.
           nfout = 0.
           nfthru = 0.
-          qnew = qiz(iq,k) + fluxin(iq)/rho(iq,k)  
+          qnew = qiz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))
           if ( qnew > 1.e-8 ) then
             vtiold(iq,k) = 3.29*(rho(iq,k)*qnew)**0.16  ! Heymsfield and Donner
             alph = dtb*vtiold(iq,k)/dzw(iq,k)
@@ -1409,11 +1409,10 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
                 if (qrz(iq,k) > 1.e-8 ) then
                   Bp=100.
                   Ap=0.66
-                  tmp1=olambdar**3
                   tmp2=20.*pi**2*Bp*n0_r*rhowater/rho(iq,k)*  &
-                     (exp(-Ap*temcc)-1.)*tmp1**2*olambdar
+                     (exp(min(-Ap*temcc,40.))-1.)*olambdar**7
                   pgfr=min( tmp2,qrzodt )
-                  npgfr=pi*Bp*n0_r*tmpa**2*(exp(-Ap*temcc)-1.0)
+                  npgfr=pi*Bp*n0_r*olambdar**4*(exp(min(-Ap*temcc,40.))-1.0)
                 else
                   pgfr=0
                   npgfr=0.
@@ -1793,7 +1792,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           !rain
           if (qrz(iq,k) > 1.e-8) then
             xlambdar = (pi*rhowater*nrz(iq,k)/qrz(iq,k))**(1./3.)   !zx
-            if ( xlambdar .lt. lamminr ) then
+            if ( xlambdar < lamminr ) then
               xlambdar = lamminr
               n0_r = xlambdar**4*qrz(iq,k)/(pi*rhowater)
               nrz(iq,k) = n0_r/xlambdar
@@ -1808,14 +1807,14 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           if (qsz(iq,k) .gt. 1.e-8) then
             xlambdas = (am_s(iq,k)*gam_ss(iq,k)*     &
             nsz(iq,k)/qsz(iq,k))**(1./bm_s(iq,k))
-            if ( xlambdas .lt. lammins ) then
+            if ( xlambdas < lammins ) then
               xlambdas = lammins
               !n0_s(iq,K) = xlambdas**(bm_s(iq,k)+1.)*      &
               !               qsz(iq,K)/gam_bm_s(iq,k)/am_s(iq,k) ! original
               n0_s(iq,k) = xlambdas**(bm_s(iq,k)+1.)*           &
                              qsz(iq,k)/(gam_ss(iq,k)*am_s(iq,k))
               nsz(iq,K) = n0_s(iq,k)/xlambdas
-            else if ( xlambdas .gt. lammaxs ) then
+            else if ( xlambdas > lammaxs ) then
               xlambdas = lammaxs
               !n0_s(iq,K) = xlambdas**(bm_s(iq,k)+1.)*      & 
               !               qsz(iq,K)/gam_bm_s(iq,k)/am_s(iq,k) ! original
@@ -2199,14 +2198,17 @@ PURE SUBROUTINE satadj(qvz, qlz, qiz, prez, theiz, thz, tothz,      &
       ! qswz(k)=episp0k/prez(k)*  &
       ! exp( svp2*denom1*(tsat-273.15) )
       es=1000.*svp1*exp( svp2*denom1*(tsat-svpt0) )
-      qswz=ep2*es/max(prez-es,1.e-3)
+      !qswz=ep2*es/max(prez-es,1.e-3)
+      qswz=ep2*es/max(prez-es,.1)
       if (tem < 233.15 ) then
         es=1000.*svp1*exp( 21.8745584*denom2*(tsat-273.15) )
-        qsiz=ep2*es/max(prez-es,1.e-3)
+        !qsiz=ep2*es/max(prez-es,1.e-3)
+        qsiz=ep2*es/max(prez-es,.1)
         qswz=qsiz
       else if (tem < 273.15) then
         es=1000.*svp1*exp( 21.8745584*denom2*(tsat-273.15) )
-        qsiz=ep2*es/max(prez-es,1.e-3)
+        !qsiz=ep2*es/max(prez-es,1.e-3)
+        qsiz=ep2*es/max(prez-es,.1)
       else
         qsiz=qswz
       endif
