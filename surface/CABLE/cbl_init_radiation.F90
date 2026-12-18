@@ -49,7 +49,11 @@ REAL, INTENT(OUT) :: ExtCoeff_beam(mp)        ! Extinction co-eff. - Beam SW
 REAL, INTENT(OUT) :: ExtCoeff_dif(mp)         ! Extinction co-eff. - Diffuse SW
 REAL, INTENT(OUT) :: EffExtCoeff_beam(mp,nrb) ! Effective Ext. co-eff. - Beam SW
 REAL, INTENT(OUT) :: EffExtCoeff_dif(mp,nrb)  ! Effective Ext. co-eff. - Dif. SW
+#ifdef CCAM
+REAL, INTENT(INOUT) :: RadFbeam(mp,nrb)         ! Beam Fraction of SW [rad%fbeam]
+#else
 REAL, INTENT(OUT) :: RadFbeam(mp,nrb)         ! Beam Fraction of SW [rad%fbeam]
+#endif
 REAL, INTENT(OUT) :: c1(mp,nrb)
 REAL, INTENT(OUT) :: rhoch(mp,nrb)            ! REFLection black horiz leaves
 REAL, INTENT(OUT) :: xk(mp,nrb)               ! EXT. coef beam SW - black leaves

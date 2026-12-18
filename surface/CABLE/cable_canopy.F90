@@ -264,7 +264,6 @@ CALL radiation( ssnow, veg, air, met, rad, canopy, sunlit_veg_mask, &
     sum_rad_rniso = SUM(rad%rniso,2)
     sum_rad_gradis = SUM(rad%gradis,2)
 
-
     DO iter = 1, NITER
 
        ! AERODYNAMIC PROPERTIES: friction velocity us, thence turbulent

@@ -74,10 +74,17 @@ IMPLICIT NONE
 INTEGER, INTENT(IN) :: mp     !! number of land points (-)
 INTEGER, INTENT(IN) :: NITER  !! number of MO-iterations (-)
 INTEGER, INTENT(IN) :: nrb    !! number of radiation bands (-)
+#ifdef CCAM
+INTEGER, INTENT(INOUT)  :: iterplus
+
+REAL, INTENT(INOUT) :: canopy_zetar(mp, NITER)  !!stability parameter \(\xi\) (-)
+REAL, INTENT(INOUT) :: canopy_zetash(mp, NITER) !!stability parameter for soil (-)
+#else
 INTEGER, INTENT(OUT)  :: iterplus
 
 REAL, INTENT(OUT) :: canopy_zetar(mp, NITER)  !!stability parameter \(\xi\) (-)
 REAL, INTENT(OUT) :: canopy_zetash(mp, NITER) !!stability parameter for soil (-)
+#endif
 INTEGER, INTENT(IN) :: iter                   !! iteration counter (-)
 
 ! constants

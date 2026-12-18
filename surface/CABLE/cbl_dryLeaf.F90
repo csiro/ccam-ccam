@@ -559,6 +559,7 @@ IMPLICIT NONE
                   - Ccapp*Crmair*(met%tvair(i)-met%tk(i))                       &
                   * sum_rad_gradis(i))                                         &
                   * SUM(gh(i,:))/ SUM(ghr(i,:))
+
              ! Update leaf temperature:
              tlfx(i)=met%tvair(i)+REAL(hcx(i))/(Ccapp*Crmair*SUM(gh(i,:)))
 

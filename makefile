@@ -82,7 +82,7 @@ endif
 PPFLAG90 = -x f95-cpp-input
 PPFLAG77 = -x f77-cpp-input
 PPFLAG90F =
-REAL8FLAG = -fdefault-real-8 -fdefault-double-8
+REAL8FLAG = -fdefault-real-8
 INT8FLAG = -fdefault-int-8
 DEBUGFLAG = -g -Wall -Wextra -fbounds-check
 endif
@@ -396,7 +396,7 @@ cbl_stempv.o : cbl_soilsnow_data.o cable_common.o cbl_trimb.o cbl_conductivity.o
 cbl_SurfaceWetness.o : cable_common.o cable_define_types.o cable_phys_constants_mod.o cbl_init_wetfac_mod.o
 cbl_surfbv.o : cbl_soilsnow_data.o cbl_smoisturev.o cable_common.o cable_surface_types.o cable_other_constants_mod.o
 cbl_trimb.o : cbl_soilsnow_data.o
-cbl_photosynthesis.o : cable_other_constants_mod.o cable_photo_constants_mod.o
+cbl_photosynthesis.o : cable_define_types.o cable_other_constants_mod.o cable_photo_constants_mod.o
 cbl_wetleaf.o : cable_define_types.o
 cbl_within_canopy.o : cable_common.o cable_define_types.o
 cc_mpi.o : cc_mpi_collective.o cc_mpi_common.o cc_mpi_file.o cc_mpi_multigrid.o cc_mpi_point.o cc_omp.o indices_m.o latlong_m.o map_m.o sumdd_m.o vecsuv_m.o workglob_m.o xyzinfo_m.o
