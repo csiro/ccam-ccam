@@ -365,7 +365,7 @@ do k = 1,kl
   end do
 end do
 
-call xtchemie(ifull, 2, dt, zdayfac, aphp2, pmrate, pfprec,          & !Inputs
+call xtchemie(ifull, kl-1, dt, zdayfac, aphp2, pmrate, pfprec,       & !Inputs
               pclcover, qlg, rhoa, ttg, taudar, xtg,                 & !Inputs
               pfsnow,pfsubl,pcfcover,qfg,pmaccr,pfmelt,              & !Inputs
               pqfsedice,plambs,prscav,prfreeze,pfevap,clcon,cldcon,  & !Inputs

@@ -2755,7 +2755,7 @@ contains
       real, dimension(:,:), intent(in), optional :: tc, td, te
       integer, intent(in), optional :: nrows
       logical, intent(in), optional :: corner
-      integer :: iproc, kx, iq, k, kxa, kxb, kxc, kxd, txe
+      integer :: iproc, kx, iq, k, kxa, kxb, kxc, kxd, kxe
       integer :: l
       integer :: send_len, recv_len
       integer, dimension(neighnum) :: rslen, sslen

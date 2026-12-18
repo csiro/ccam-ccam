@@ -1865,6 +1865,7 @@ contains
 
       kx  = size(array,2)
       ntr = size(array,3)
+      local_sum_ki(1:2*kx,1:ntr) = cmplx(0.,0.)
       do i = 1,ntr
          do k = 1,kx      
             tmparr(1:ifull,k) = max(0.,abs(dsig(1:ifull,k))*array(1:ifull,k,i)*wts(1:ifull))

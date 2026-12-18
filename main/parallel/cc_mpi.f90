@@ -714,7 +714,12 @@ contains
             node_ny = new_node_nproc / max( node_nx, 1 )
             node_dx = nxp / max( node_nx, 1 )
             node_dy = nyp / node_ny
-         end do   
+         end do
+         
+         if ( node_nx==0 .or. (node_nx*node_dx/=nxp.or.node_ny*node_dy/=nyp.or.node_nx*node_ny/=new_node_nproc) ) then
+            write(6,*) "ERROR: Failed to decompose virtual nodes"
+            call ccmpi_abort(-1)
+         end if
 
         ! remap ranks if a valid decomposition has been found
          if ( myid == 0 ) then
@@ -794,6 +799,26 @@ contains
                do while ( mod(node_nproc,procmode)/=0 .and. mod(node_nx,procmode)/=0 .and. procmode>0 )
                   procmode = procmode - 1 ! can be different on different nodes
                end do  
+            end if
+            if ( procmode <= 0 ) then
+               if ( mod(node_nproc,procmode)/=0 .or. mod(procmode,node_nx)/=0 ) then
+                  write(6,*) "ERROR: Could not decompose procmode"
+                  write(6,*) "procmode==0"
+                  call ccmpi_abort(-1)
+               end if
+            end if
+            if ( procmode >= node_nx ) then
+               if ( mod(node_nproc,procmode)/=0 .or. mod(procmode,node_nx)/=0 ) then
+                  write(6,*) "ERROR: Could not decompose procmode"
+                  write(6,*) "procmode is not a multiple of node_nx"
+                  call ccmpi_abort(-1)
+               end if
+            else
+               if ( mod(node_nproc,procmode)/=0 .or. mod(node_nx,procmode)/=0 ) then
+                  write(6,*) "ERROR: Could not decompose procmode"
+                  write(6,*) "procmode is not a factor of node_nx"
+                  call ccmpi_abort(-1)
+               end if
             end if
             if ( myid == 0 ) then
                write(6,*) "Configure procformat output with procmode=",procmode

@@ -1770,9 +1770,9 @@ contains
       call MPI_Type_size( MPI_REAL, tsize, ierr )
 #endif
       if ( lmyid == 0 ) then
-         lsize = sshape(1)*tsize
+         lsize = int(sshape(1)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then
@@ -1812,9 +1812,9 @@ contains
       call MPI_Type_size( MPI_REAL, tsize, ierr )
 #endif
       if ( lmyid == 0 ) then
-         lsize = product(sshape)*tsize
+         lsize = int(product(sshape)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then
@@ -1854,9 +1854,9 @@ contains
       call MPI_Type_size( MPI_REAL, tsize, ierr )
 #endif
       if ( lmyid == 0 ) then
-         lsize = product(sshape)*tsize
+         lsize = int(product(sshape)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared(lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr)
       if ( lmyid /= 0 ) then
@@ -1896,9 +1896,9 @@ contains
       call MPI_Type_size( MPI_REAL, tsize, ierr )
 #endif
       if ( lmyid == 0 ) then
-         lsize = product(sshape)*tsize
+         lsize = int(product(sshape)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then
@@ -1938,9 +1938,9 @@ contains
       call MPI_Type_size( MPI_REAL, tsize, ierr )
 #endif
       if ( lmyid == 0 ) then
-         lsize = product(sshape)*tsize
+         lsize = int(product(sshape)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then
@@ -1976,9 +1976,9 @@ contains
       end if
       call MPI_Type_size( MPI_DOUBLE_PRECISION, tsize, ierr )
       if ( lmyid == 0 ) then
-         lsize = sshape(1)*tsize
+         lsize = int(sshape(1)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then
@@ -2014,9 +2014,9 @@ contains
       end if
       call MPI_Type_size( MPI_DOUBLE_PRECISION, tsize, ierr )
       if ( lmyid == 0 ) then
-         lsize = product(sshape)*tsize
+         lsize = int(product(sshape)*tsize,MPI_ADDRESS_KIND)
       else
-         lsize = 0_4
+         lsize = 0_MPI_ADDRESS_KIND
       end if
       call MPI_Win_allocate_shared( lsize, 1_4, MPI_INFO_NULL, lcomm, baseptr, lwin, ierr )
       if ( lmyid /= 0 ) then

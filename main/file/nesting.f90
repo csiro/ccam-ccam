@@ -149,7 +149,6 @@ if( mtimer>mtimeb ) then  ! allows for dt<1 minute
       call END_LOG(nestotf_end)
       tssb(:) = abs(tssb(:))
       !qb = max(qb,0.)
-      call retopo(pslb,zsb,zs(1:ifull),tb,qb)
     else
       write(6,*) 'ERROR: Nudging requires abs(io_in)=1'
       call ccmpi_abort(-1)
