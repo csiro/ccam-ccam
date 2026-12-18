@@ -208,12 +208,12 @@ end if
 if ( mlodiff>=10 .and. mlodiff<20 ) then
   !Biharmonic version
 
-  if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
+  if ( mlodiff==10 .or. mlodiff==12 ) then
     call mlodiffcalc(duma(:,:,1),xfact,yfact,emi,ee,hdif)
     call mlodiffcalc(duma(:,:,2),xfact,yfact,emi,ee,hdif)
     call mlodiffcalc(duma(:,:,3),xfact,yfact,emi,ee,hdif)
   end if
-  if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
+  if ( mlodiff==10 .or. mlodiff==11 ) then
     call mlodiffcalc(ttl,xfact,yfact,emi,ee,hdif)
     call mlodiffcalc(ssl,xfact,yfact,emi,ee,hdif)
   end if
@@ -221,12 +221,12 @@ if ( mlodiff>=10 .and. mlodiff<20 ) then
 else if ( mlodiff>=0 .and. mlodiff<10 ) then
   ! Laplacian version
     
-  if ( mlodiff==0 .or. mlodiff==2 .or. mlodiff==10 .or. mlodiff==12 ) then
+  if ( mlodiff==0 .or. mlodiff==2 ) then
     call mlodifflap(duma(:,:,1),xfact,yfact,emi,ee,hdif)
     call mlodifflap(duma(:,:,2),xfact,yfact,emi,ee,hdif)
     call mlodifflap(duma(:,:,3),xfact,yfact,emi,ee,hdif)
   end if
-  if ( mlodiff==0 .or. mlodiff==1 .or. mlodiff==10 .or. mlodiff==11 ) then
+  if ( mlodiff==0 .or. mlodiff==1 ) then
     call mlodifflap(ttl,xfact,yfact,emi,ee,hdif)
     call mlodifflap(ssl,xfact,yfact,emi,ee,hdif)
   end if
@@ -329,7 +329,7 @@ do its = 1,mlodiff_numits
                     hdif*yfact_isv*ans(is(iq),k) ) / sqrt(emi(iq))
     end do    
     do iq = 1,ifull
-      if ( ee(iq,k)>0.5 ) then
+      if ( ee(iq,k)<0.5 ) then
         work(iq,k) = work_save(iq,k)
       end if
     end do

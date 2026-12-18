@@ -659,7 +659,7 @@ return
 end subroutine newcloud
 
 subroutine saturation_adjustment(tdt,cld_decay,vdeposition_mode,    &
-                                 tliq,qtot,qcg_in,qcold,fice,       &
+                                 tliq,qtot,qcg,qcold,fice,          &
                                  stratcloud,prf,rhoa,               &
                                  qlg,qfg)
 
@@ -671,10 +671,11 @@ implicit none
 
 integer, intent(in) :: vdeposition_mode
 integer k, iq, imax, kl
-real, dimension(:,:), intent(in) :: tliq, qtot, qcg_in, qcold, fice, stratcloud
+real, dimension(:,:), intent(in) :: tliq, qtot, qcold, fice, stratcloud
 real, dimension(:,:), intent(in) :: prf, rhoa
+real, dimension(:,:), intent(inout) :: qcg
 real, dimension(:,:), intent(out) :: qlg, qfg
-real, dimension(size(tliq,1),size(tliq,2)) :: pk, qsi, deles, qcg
+real, dimension(size(tliq,1),size(tliq,2)) :: pk, qsi, deles
 real, intent(in) :: tdt, cld_decay
 real decayfac, Tk, qs, es, aprpr, bprpr, cice, qi0, fd, crate, qfdep
 real fl
@@ -683,8 +684,6 @@ real, parameter :: cm0 = 1.e-12 !Initial crystal mass
 
 imax = size(tliq,1)
 kl = size(tliq,2)
-
-qcg(:,:) = qcg_in(:,:)
 
 ! Assume condensation or evaporation retains ice fraction fice.
 ! Introduce a time-decay factor for cirrus (as suggested by results of Khvorostyanov & Sassen,

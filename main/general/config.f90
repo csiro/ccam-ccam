@@ -102,7 +102,7 @@ integer lin_aerosolmode              ! depreciated namelist options
 integer ateb_soilunder               ! depreciated namelist options
 integer mprecond                     ! depreciated namelist options
 integer cable_runoff, cable_soilevap
-integer estab_bug_fix !, mlo_limitsal
+integer estab_bug_fix
 real, dimension(:,:), allocatable, save :: dums
 real, dimension(:), allocatable, save :: gosig_in
 real, dimension(8) :: temparray
@@ -622,10 +622,10 @@ if ( mbd/=0 ) then
     end if
     mbd = mbd_min
   end if
-  nud_hrs = abs(nud_hrs)  ! just for people with old -ves in namelist
-  if ( nudu_hrs==0 ) then
-    nudu_hrs = nud_hrs
-  end if
+end if
+nud_hrs = abs(nud_hrs)  ! just for people with old -ves in namelist
+if ( nudu_hrs==0 ) then
+  nudu_hrs = nud_hrs
 end if
 if ( mbd_mlo<0 ) then
   write(6,*) "ERROR: mbd_mlo<0 is invalid"
@@ -1837,7 +1837,7 @@ use parm_m                                 ! Model configuration
 
 implicit none
 
-integer, dimension(17) :: dumi
+integer, dimension(18) :: dumi
 real, dimension(10) :: dumr
     
 dumr = 0.
@@ -1870,6 +1870,7 @@ if ( myid==0 ) then
   if ( remain_rayleigh_bug ) dumi(15) = 1
   if ( use_rad_year ) dumi(16) = 1
   dumi(17) = rad_year
+  dumi(18) = sw_diff_streams
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -1881,7 +1882,7 @@ bpyear              = dumr(1)
 qgmin               = dumr(2)
 ch_dust             = dumr(3)
 zvolcemi            = dumr(4)
-so4mtn              = dumi(5)
+so4mtn              = dumr(5)
 carbmtn             = dumr(6)
 saltsmallmtn        = dumr(7)
 saltlargemtn        = dumr(8)
@@ -1904,6 +1905,7 @@ do_quench           = dumi(14)==1
 remain_rayleigh_bug = dumi(15)==1
 use_rad_year        = dumi(16)==1
 rad_year            = dumi(17)
+sw_diff_streams     = dumi(18)
 
 return
 end subroutine broadcast_skyin
@@ -1972,7 +1974,7 @@ call ccmpi_bcast(ensembleoutfile,0,comm_world)
 !call ccmpi_bcast(zofile,0,comm_world)
 !call ccmpi_bcast(laifile,0,comm_world)
 !call ccmpi_bcast(albnirfile,0,comm_world)
-!call ccmpi_bcast(urbanfile,0,comm_world)
+call ccmpi_bcast(urbanfile,0,comm_world)
 !call ccmpi_bcast(bathfile,0,comm_world)
 !call ccmpi_bcast(salfile,0,comm_world)
 !call ccmpi_bcast(oxidantfile,0,comm_world)
@@ -2424,7 +2426,7 @@ use river                                  ! River routing
 
 implicit none
 
-integer, dimension(32) :: dumi
+integer, dimension(33) :: dumi
 real, dimension(24) :: dumr    
 
 dumr = 0.
@@ -2486,6 +2488,7 @@ if ( myid==0 ) then
   dumi(30) = mloiceadv
   dumi(31) = wt_transport  
   dumi(32) = freshwaterlake_fix
+  dumi(33) = mlo_limitsal
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -2545,6 +2548,7 @@ nxtrrho            = dumi(29)
 mloiceadv          = dumi(30)
 wt_transport       = dumi(31)
 freshwaterlake_fix = dumi(32)
+mlo_limitsal       = dumi(33)
 
 return
 end subroutine broadcast_mlonml

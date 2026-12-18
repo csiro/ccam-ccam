@@ -1436,7 +1436,7 @@ if ( iarch==1 ) then
         lname = "Ocean vertical velocity (+ve down)"
         call attrib(idnc,dimo,osize,"wo",lname,'m s-1',-6.5,6.5,any_m,point_m,sea_m,cptype)
         if ( oclosure==1 ) then
-          if (diaglevel_ocean>5 .or. itype==-1 ) then
+          if ( diaglevel_ocean>5 .or. itype==-1 ) then
             lname = "Ocean Turbulent Kinetic Energy"
             call attrib(idnc,dimo,osize,"tkeo",lname,'m2 s-2',0.,65.,any_m,point_m,sea_m,cptype)
             lname = "Ocean Eddy dissipation rate"
@@ -1776,7 +1776,7 @@ if ( iarch==1 ) then
 
     ! AEROSOL ---------------------------------------------------
     if ( abs(iaero)>=2 ) then  
-      if ( save_aerosols ) then        
+      if ( save_aerosols .or. itype==-1 ) then        
         call attrib(idnc,dima,asize,'dms','Dimethyl sulfide','kg kg-1',0.,6.5E-7,any_m,point_m,amean_m,cptype)
         call attrib(idnc,dima,asize,'so2','Sulfur dioxide','kg kg-1',0.,6.5E-7,any_m,point_m,amean_m,cptype)
         call attrib(idnc,dima,asize,'so4','Sulfate','kg kg-1',0.,6.5E-7,any_m,point_m,amean_m,cptype)
@@ -2220,7 +2220,7 @@ if ( itype==-1 ) then
   call histwrt(dhail3,'dhail3',idnc,iarch,local,lwrite)
   call histwrt(dhail4,'dhail4',idnc,iarch,local,lwrite)
   call histwrt(dhail5,'dhail5',idnc,iarch,local,lwrite)
-  call histwrt(dhail5,'wdur',idnc,iarch,local,lwrite)
+  call histwrt(wdur,'wdur',idnc,iarch,local,lwrite)
 end if
 if ( save_cloud ) then
   call histwrt(hailrad_ave,'hailradave',idnc,iarch,local,lwrite)  
@@ -2979,8 +2979,8 @@ if ( ldr/=0 ) then
   call histwrt(trb_tend,'strat_tt',idnc,iarch,local,.true.)
   call histwrt(trb_qend,'strat_tq',idnc,iarch,local,.true.)
   if ( (ncloud>=100.and.ncloud<=120) .and. (itype==-1.or.diaglevel_cloud>5) ) then
-    call histwrt(nr,'ni',idnc,iarch,local,.true.)  
-    call histwrt(ni,'nr',idnc,iarch,local,.true.)
+    call histwrt(ni,'ni',idnc,iarch,local,.true.)  
+    call histwrt(nr,'nr',idnc,iarch,local,.true.)
     call histwrt(ns,'ns',idnc,iarch,local,.true.)
   end if      
 end if
@@ -3244,7 +3244,7 @@ endif  ! (ntrac>0)
 
 ! AEROSOLS ----------------------------------------------------
 if ( abs(iaero)>=2 ) then
-  if ( save_aerosols ) then    
+  if ( save_aerosols .or. itype==-1 ) then    
     call histwrt(xtg(:,:,1), 'dms',  idnc,iarch,local,.true.)
     call histwrt(xtg(:,:,2), 'so2',  idnc,iarch,local,.true.)
     call histwrt(xtg(:,:,3), 'so4',  idnc,iarch,local,.true.)
@@ -3339,7 +3339,7 @@ if ( itype==-1 ) then
   call histwrt(cloudlo,'cloudlo',idnc,iarch,local,.true.)
   call histwrt(cloudmi,'cloudmi',idnc,iarch,local,.true.)
   call histwrt(cloudhi,'cloudhi',idnc,iarch,local,.true.)
-  call histwrt(sw_tend,'sw_tend_amp',idnc,iarch,local,.true.)
+  call histwrt(sw_tend_amp,'sw_tend_amp',idnc,iarch,local,.true.)
   call histwrt(lw_tend,'lw_tend',idnc,iarch,local,.true.)
   call histwrt(dmsedt_rad,'dmsedt_rad',idnc,iarch,local,.true.)
   call histwrt(dmsedt_pbl,'dmsedt_pbl',idnc,iarch,local,.true.)

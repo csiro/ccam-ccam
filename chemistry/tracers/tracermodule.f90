@@ -1,6 +1,6 @@
 ! Conformal Cubic Atmospheric Model
     
-! Copyright 2015-2022 Commonwealth Scientific Industrial Research Organisation (CSIRO)
+! Copyright 2015-2026 Commonwealth Scientific Industrial Research Organisation (CSIRO)
     
 ! This file is part of the Conformal Cubic Atmospheric Model (CCAM)
 !
@@ -200,6 +200,11 @@ character(len=20) :: varname
 jyear=kdate/10000
 jmonth=(kdate-jyear*10000)/100
 
+if (.not.allocated(co2em)) then
+  allocate(co2em(il*jl,numtracer))
+  co2em = 0.
+end if
+
 do nt=1,numtracer
   select case(tracinterp(nt))
     case (0)
@@ -207,17 +212,11 @@ do nt=1,numtracer
       if (.not.allocated(co2em123)) then
         allocate(co2em123(il*jl,3,numtracer))
       end if
-      if (.not.allocated(co2em)) then
-        allocate(co2em(il*jl,numtracer))
-      end if
       call readrco2(nt,jyear,jmonth,1,co2em123(:,2:2,nt),ajunk(2:2))
     case (1)
 !           monthly data
       if (.not.allocated(co2em123)) then
         allocate(co2em123(il*jl,3,numtracer))
-      end if
-      if (.not.allocated(co2em)) then
-        allocate(co2em(il*jl,numtracer))
       end if
       call readrco2(nt,jyear,jmonth,3,co2em123(:,:,nt),ajunk)
     case (2)
@@ -225,9 +224,6 @@ do nt=1,numtracer
       if (.not.allocated(co2emhr)) then
         allocate(co2emhr(il*jl,31*24+2,nhr))
         allocate(co2hr(31*24+2,nhr))
-      end if
-      if (.not.allocated(co2em)) then
-        allocate(co2em(il*jl,numtracer))
       end if
       call readrco2(nt,jyear,jmonth,31*24+2,co2emhr(:,:,igashr(nt)),co2hr(:,igashr(nt)))
   end select
@@ -677,7 +673,7 @@ use parm_m
 implicit none
 
 integer, dimension(0:13) :: mdays
-integer iyr,month,m1,m2,igas,igh
+integer iyr,month,m1,m2,igas,igh,tmp
 real a1,a2,a3,ratlm,ratlm2,hrmodel
 real, dimension(ifull) :: c2,c3,c4
 logical found
@@ -692,6 +688,11 @@ m2=0
 call calendar_function(mdays(1:12),kdate,leap)
 mdays(0) = mdays(12)
 mdays(13) = mdays(1)
+
+tmp = kdate
+iyr = tmp/10000
+tmp = tmp - iyr*10000
+month = tmp/100
 
 do igas=1,numtracer
   select case(tracinterp(igas))

@@ -196,6 +196,10 @@ if ( myid==0 .or. pfall ) then
     iarchi = iarchi - 1  ! move time index back one step to check current position in file
     call ccnf_inq_varid(ncid,'time',idvtime)
     call ccnf_get_att(ncid,idvtime,'units',datestring)
+    if ( datestring(1:7) /= "minutes" ) then
+      write(6,*) "ERROR: Expecting time unit as minutes in input file"
+      call ccmpi_abort(-1)
+    end if
     call processdatestring(datestring,kdate_rsav,ktime_rsav)
     ! start search for required date/time
     do while( ltest .and. iarchi<maxarchi )
@@ -1470,8 +1474,8 @@ if ( nested/=1 .and. nested/=3 ) then
         lrestart_convection = .false.
         lrestart_tracer = .false.
       end if ! kk=kl .and. iotest
-      ierc(1:5) = 0
-      ierc(12) = 0
+      ierc(1:4) = 0
+      ierc(11) = 0
       if ( lrestart ) ierc(1) = 1
       if ( lrestart_radiation ) ierc(2) = 1
       if ( lrestart_tracer ) ierc(3) = 1
@@ -1817,7 +1821,7 @@ if ( nested/=1 .and. nested/=3 ) then
         do k = 1,msoil
           write(vname,'("p_psoil",I1.1)') k
           call fillcarb(carb_data,vname,sea_a,fill_sea)
-          carb_soil(:,k,1,:) = carb_data(:,:)
+          carb_soil(:,k,3,:) = carb_data(:,:)
         end do  
         deallocate( carb_data )
       end if  ! carbon2_found
@@ -1978,7 +1982,7 @@ if ( nested/=1 .and. nested/=3 ) then
     if ( ncloud>=100 .and. ncloud<=120 ) then
       call gethist4a('ni',ni,5)               ! Ice number concentration
       call gethist4a('nr',nr,5)               ! Rain number concentration
-      call gethist4a('ns',ni,5)               ! Snow number concentration
+      call gethist4a('ns',ns,5)               ! Snow number concentration
       ni(1:ifull,1:kl) = max( ni(1:ifull,1:kl), 0. )
       nr(1:ifull,1:kl) = max( nr(1:ifull,1:kl), 0. )
       ns(1:ifull,1:kl) = max( ns(1:ifull,1:kl), 0. )

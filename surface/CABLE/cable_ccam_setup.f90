@@ -2650,6 +2650,7 @@ character(len=*), intent(in) :: fphen
 greenup(:,:)  = -50
 fall(:,:)     = 367
 phendoy1(:,:) = 2
+ncfile = .false.
 
 ! MJT notes - if the CSIRO PFTs are redefined, then this phenology data will be mismatched
 

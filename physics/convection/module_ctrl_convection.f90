@@ -482,7 +482,7 @@ do tile = 1,ntiles
     g_us(1:imax,:)  = g_us(1:imax,:)  + tdt*(outu_mid(1:imax,:)+outu_deep(1:imax,:))
     g_vs(1:imax,:)  = g_vs(1:imax,:)  + tdt*(outv_mid(1:imax,:)+outv_deep(1:imax,:))
     g_pre(1:imax)   = g_pre(1:imax)   + tdt*(pre_mid(1:imax)+pre_deep(1:imax))
-
+    
   end do ! smaller time step ( n=1,njumps )
 
   t(js:je,:)       = g_t(1:imax,:)
@@ -498,6 +498,9 @@ do tile = 1,ntiles
   condg(js:je) = 0.
   precc(js:je) = precc(js:je) + real(condc(js:je),8)
   condx(js:je) = condx(js:je) + condc(js:je)
+  
+  kbsav(js:je) = kbcon(:)
+  ktsav(js:je) = ktop(:)
         
   if ( abs(iaero)>=2 ) then
     xtg(js:je,1:kl,1:naero) = chem3d(1:imax,1:kl,1:naero)

@@ -2106,6 +2106,8 @@ if ( abs(nmlo)>=3 .and. abs(nmlo)<=9 ) then
   mlo_mode = "ocn_dynamics" ! includes diffusion
 else if ( abs(nmlo)==2 ) then
   mlo_mode = "ocn_diffusion"
+else if ( abs(nmlo)==1 ) then
+  mlo_mode = "ocn_scm"
 else
   mlo_mode = "ocn_vcom"
 end if

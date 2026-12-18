@@ -1058,7 +1058,7 @@ else
   dumc(2*kl+2) = uin
   dumc(2*kl+3) = vin
   dumc(2*kl+4) = thlapse
-  call ccmpi_bcast(dumc(2*kl+4),0,comm_world)
+  call ccmpi_bcast(dumc(1:2*kl+4),0,comm_world)
   qgin(1:kl)  = dumc(1:kl)
   tbarr(1:kl) = dumc(kl+1:2*kl)
   tsea        = dumc(2*kl+1)
@@ -2085,7 +2085,7 @@ if ( nbd/=0 .and. nud_hrs/=0 )then
       enddo              ! j loop
       do j=0,5
         ! linearly between 0 and 1/abs(nud_hrs) over 6 rows
-        rhs=(6-j)/(6.*nud_hrs)
+        rhs=(6-j)/(6.*real(nud_hrs))
         do i=1+j,il_g-j
           davt_g(i+j*il_g+il_g**2)=rhs
           davt_g(i+(il_g-j-1)*il_g+il_g**2)=rhs
@@ -2186,30 +2186,30 @@ call ctrl_sflux_init
 if ( nmlo/=0 .and. abs(nmlo)<=9 ) then
   if ( myid==0 ) write(6,*) 'Importing MLO data'
 
-  ! Ocean fill
-  ! This may trigger if there is a change in land-sea mask with the same grid
-  ! e.g., patching Samoa
-  do iq = 1,ifull
-    if ( .not.land(iq) ) then  
-      if ( mlodwn(iq,1,1)+wrtemp>400. .or. mlodwn(iq,1,2)>100. ) then
-        write(6,*) "WARN: Repair MLO due to major failure at myid,iq=",myid,iq
-        ocndwn(iq,2) = 0.
-        mlodwn(iq,1,1) = 288. - wrtemp
-        mlodwn(iq,1,2) = 34.72
-        mlodwn(iq,1,3) = 0.
-        mlodwn(iq,1,4) = 0.
-      end if
-      do k = 2,ol
-        if ( mlodwn(iq,k,1)+wrtemp>400. .or. mlodwn(iq,k,2)>100. ) then
-          mlodwn(iq,k,1) = mlodwn(iq,k-1,1)
-          mlodwn(iq,k,2) = mlodwn(iq,k-1,2)
-          mlodwn(iq,k,3) = mlodwn(iq,k-1,3)
-          mlodwn(iq,k,4) = mlodwn(iq,k-1,4)
-        end if
-      end do
-    end if  
-  end do  
-  !mlodwn(1:ifull,1:ol,2) = max(mlodwn(1:ifull,1:ol,2),0.)
+ ! ! Ocean fill
+ ! ! This may trigger if there is a change in land-sea mask with the same grid
+ ! ! e.g., patching Samoa
+ ! do iq = 1,ifull
+ !   if ( .not.land(iq) ) then  
+ !     if ( mlodwn(iq,1,1)+wrtemp>400. .or. mlodwn(iq,1,2)>100. ) then
+ !       write(6,*) "WARN: Repair MLO due to major failure at myid,iq=",myid,iq
+ !       ocndwn(iq,2) = 0.
+ !       mlodwn(iq,1,1) = 288. - wrtemp
+ !       mlodwn(iq,1,2) = 34.72
+ !       mlodwn(iq,1,3) = 0.
+ !       mlodwn(iq,1,4) = 0.
+ !     end if
+ !     do k = 2,ol
+ !       if ( mlodwn(iq,k,1)+wrtemp>400. .or. mlodwn(iq,k,2)>100. ) then
+ !         mlodwn(iq,k,1) = mlodwn(iq,k-1,1)
+ !         mlodwn(iq,k,2) = mlodwn(iq,k-1,2)
+ !         mlodwn(iq,k,3) = mlodwn(iq,k-1,3)
+ !         mlodwn(iq,k,4) = mlodwn(iq,k-1,4)
+ !       end if
+ !     end do
+ !   end if  
+ ! end do  
+ ! !mlodwn(1:ifull,1:ol,2) = max(mlodwn(1:ifull,1:ol,2),0.)
 
   if ( .not.lrestart ) then
     ocndwn(:,2) = min( max( ocndwn(:,2), -20.), 20. )
@@ -2347,7 +2347,7 @@ if(nstn>0)then
         end if
       endif              ! (.not.land(iq))
       istn(n) = ii
-      jstn(n) = jj+(n-1)*jpan
+      jstn(n) = jj+(nn-1)*jpan
       iq = istn(n) + (jstn(n)-1)*ipan
       iveg = ivegt(iq)
       isoil = isoilm(iq)

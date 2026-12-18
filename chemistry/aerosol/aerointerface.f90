@@ -120,7 +120,7 @@ use zenith_m                                ! Astronomy routines
 implicit none
 
 integer, intent(in) :: mins, aero_update
-integer k, j, tt, ttx, kinv, smins
+integer k, j, tt, ttx, smins
 integer i, iq, ntr
 integer tile, js, je
 real, dimension(ifull,kl) :: dz, rhoa, pccw
@@ -157,7 +157,7 @@ if ( aero_update==aero_split ) then
     !$omp end do nowait
   end if
 
-  !$omp do schedule(static) private(js,je,k,kinv),                       &
+  !$omp do schedule(static) private(js,je,k),                       &
   !$omp private(dhr,fjd,r1,dlt,alp,slag,lclcon)  
   do tile = 1,ntiles
     js = (tile-1)*imax + 1
@@ -181,12 +181,9 @@ if ( aero_update==aero_split ) then
 
     pccw(js:je,:) = 0.
     do k = 1,kl
-      kinv = kl + 1 - k  
       ! MJT notes - Assume rain for JLM convection
-      !where ( k>kbsav(js:je) .and. k<=ktsav(js:je) .and. lt(:,k)>ticeu )
-      !  pccw(js:je,kl+1-k) = 0.
       where ( k>kbsav(js:je) .and. k<=ktsav(js:je) )
-        pccw(js:je,kinv) = wlc/rhoa(js:je,k)
+        pccw(js:je,k) = wlc/rhoa(js:je,k)
       end where
     end do
 

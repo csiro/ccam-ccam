@@ -299,7 +299,7 @@ subroutine cable_pack_r8_2_r8_map(indata,outdata,nmp)
       is = tdata(tile)%tind(nb,1)
       ie = tdata(tile)%tind(nb,2)
       if ( is<=ie ) then
-        outdata(is:ie) = pack(real(indata(js:je),4),tdata(tile)%tmap(:,nb))
+        outdata(is:ie) = pack(indata(js:je),tdata(tile)%tmap(:,nb))
       end if  
     else    
       do iq = js,je

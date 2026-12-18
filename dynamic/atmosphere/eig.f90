@@ -216,6 +216,8 @@ end if
 
 if ( nh>0 ) then
   ! non-hydrostatic
+  ! bmat includes dt*rdry*tbar/(2.*cp) term.  Hence NHS term is multiplied
+  ! by 2*cp/(dt*rdry*tbar)
   bmat(:,:) = bmat(:,:)*real(1.+4.*cp*tbar(1)/((grav*dt)**2*(1.+epsp)*(1.+epsh)),rp)
 end if  ! (nh<=0) ..else..
 aaa(:,:) = matmul(bmat(:,:), aa(:,:))

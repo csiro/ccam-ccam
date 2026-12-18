@@ -803,7 +803,7 @@ select case(oclosure)
     ! k-e  
     call keps(km_hl,ks_hl,k,eps,             &
               depth,depth_hl,dz,dz_hl,ibot,  &
-              wu0,wu0,zo,temp,sal,           &
+              wu0,wv0,zo,temp,sal,           &
               u,v,ubot,vbot,                 &
               dwdx,dwdy,dudz,dvdz,dt)    
   case default
@@ -1201,6 +1201,9 @@ real, parameter :: nu0 = 50.E-4
 real, parameter :: numw = 1.0E-4
 real, parameter :: nusw = 0.1E-4
 
+pxtr = 0.
+call calcdensity(rho,alpha,beta,temp,sal,dz,pxtr)
+
 d_ustar = max(sqrt(sqrt(wu0**2+wv0**2)),1.E-6)
 d_nsq = 0.
 do ii = 2,wlev
@@ -1411,8 +1414,6 @@ do iqw=1,imax
     if (depth%depth(iqw,ii)*d_zcr(iqw)>dgwater%mixdepth(iqw).or.depth%dz(iqw,ii)<=1.e-4) then
       jj = ii - 1  
       dgwater%mixind(iqw) = jj
-      xp=min(max((ric-rib(iqw,jj))/max(rib(iqw,ii)-rib(iqw,jj),1.E-10),0.),1.)
-      dgwater%mixdepth(iqw) = ((1.-xp)*depth%depth(iqw,jj)+xp*depth%depth(iqw,ii))*d_zcr(iqw)
       exit
     end if
   end do
@@ -1796,11 +1797,11 @@ type(icedata), intent(in) :: ice
 type(waterdata), intent(in) :: water
 type(depthdata), intent(in) :: depth
 real, dimension(imax) :: qsat,dqdt,ri,rho,srcp
-real, dimension(imax) :: af, aft, afq, factch, facqch
+real, dimension(imax) :: af, aft, afq, factch, facqch, fm
 real, dimension(imax) :: atu, atv
 real, dimension(imax) :: vmagn,egmax,d_wavail,dumwatertemp
 real ztv, umag, uoave, voave
-real consea, dumazmin, afroot, daf, fm, con, dcon, dden
+real consea, dumazmin, afroot, daf, con, dcon, dden
 real dfm, den, dcs, sig, root, dumazmins, fh, fq
 real est_ustar, est_ustar2, est_dustar2dzo, est_dustardzo
 real u10_neutral, est_zo, est_grad
@@ -1818,9 +1819,6 @@ real, parameter :: zcoh2 = 0.40
 real, parameter :: zcoq2 = 0.62
 
 if (diag>=1.and.ntiles==1) write(6,*) "Calculate ocean fluxes"
-
-! for gfortran
-fm = 0.
 
 dumwatertemp=max(water%temp(:,1)+wrtemp,271.)
 do iqw = 1,imax
@@ -1847,13 +1845,13 @@ select case(zomode)
         af(iqw)=afroot**2
         daf=2.*af(iqw)*afroot/(vkar*dgwater%zo(iqw))
         if ( ri(iqw)>=0. ) then ! stable water points                                     
-          fm=1./(1.+bprm*ri(iqw))**2
-          con=consea*fm*vmagn(iqw)
+          fm(iqw)=1./(1.+bprm*ri(iqw))**2
+          con=consea*fm(iqw)*vmagn(iqw)
           dcon=0.
         else                    ! unstable water points
           den=1.+af(iqw)*cms*2.*bprm*sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))
-          fm=1.-2.*bprm*ri(iqw)/den
-          con=consea*fm*vmagn(iqw)
+          fm(iqw)=1.-2.*bprm*ri(iqw)/den
+          con=consea*fm(iqw)*vmagn(iqw)
           dden=daf*cms*2.*bprm*sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))+af(iqw)*cms*bprm*sqrt(-ri(iqw))*dumazmin &
               /(sqrt(dumazmin/dgwater%zo(iqw))*dgwater%zo(iqw)**2)
           dfm=2.*bprm*ri(iqw)*dden/(den**2)
@@ -1873,17 +1871,18 @@ select case(zomode)
         af(iqw)=afroot**2
         daf=2.*af(iqw)*afroot/(vkar*dgwater%zo(iqw))
         if ( ri(iqw)>=0. ) then ! stable water points
-          fm=1./(1.+bprm*ri(iqw))**2
-          consea=zcom1*vmagn(iqw)**2*af(iqw)*fm/grav+zcom2*gnu/(vmagn(iqw)*sqrt(fm*af(iqw)))
-          dcs=(zcom1*vmagn(iqw)**2/grav-0.5*zcom2*gnu/(vmagn(iqw)*sqrt(fm*af(iqw))*fm*af(iqw)))*(fm*daf)
+          fm(iqw)=1./(1.+bprm*ri(iqw))**2
+          consea=zcom1*vmagn(iqw)**2*af(iqw)*fm(iqw)/grav+zcom2*gnu/(vmagn(iqw)*sqrt(fm(iqw)*af(iqw)))
+          dcs=(zcom1*vmagn(iqw)**2/grav-0.5*zcom2*gnu/(vmagn(iqw)*sqrt(fm(iqw)*af(iqw))*fm(iqw)*af(iqw)))*(fm(iqw)*daf)
         else              ! unstable water points
           con=cms*2.*bprm*sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))
           den=1.+af(iqw)*con
-          fm=1.-2.*bprm*ri(iqw)/den
+          fm(iqw)=1.-2.*bprm*ri(iqw)/den
           dfm=2.*bprm*ri(iqw)*(con*daf+af(iqw)*cms*bprm*sqrt(-ri(iqw))*dumazmin &
               /(sqrt(dumazmin/dgwater%zo(iqw))*dgwater%zo(iqw)**2))/(den**2)
-          consea=zcom1*vmagn(iqw)**2*af(iqw)*fm/grav+zcom2*gnu/(vmagn(iqw)*sqrt(fm*af(iqw)))
-          dcs=(zcom1*vmagn(iqw)**2/grav-0.5*zcom2*gnu/(vmagn(iqw)*sqrt(fm*af(iqw))*fm*af(iqw)))*(fm*daf+dfm*af(iqw))
+          consea=zcom1*vmagn(iqw)**2*af(iqw)*fm(iqw)/grav+zcom2*gnu/(vmagn(iqw)*sqrt(fm(iqw)*af(iqw)))
+          dcs=(zcom1*vmagn(iqw)**2/grav-0.5*zcom2*gnu/(vmagn(iqw)*sqrt(fm(iqw)*af(iqw))*fm(iqw)*af(iqw))) &
+              *(fm(iqw)*daf+dfm*af(iqw))
         end if
         dgwater%zo(iqw)=dgwater%zo(iqw)-(dgwater%zo(iqw)-consea)/(1.-dcs)      
         dgwater%zo(iqw)=min(max(dgwater%zo(iqw),1.5e-5),6.)
@@ -1898,11 +1897,11 @@ select case(zomode)
         af(iqw)=afroot**2
         daf=2.*af(iqw)*afroot/(vkar*dgwater%zo(iqw))
         if ( ri(iqw)>=0. ) then ! stable water points                                     
-          fm=1./(1.+bprm*ri(iqw))**2
-          est_ustar2 = vmagn(iqw)*fm*af(iqw)
-          est_dustar2dzo = vmagn(iqw)*fm*daf 
+          fm(iqw)=1./(1.+bprm*ri(iqw))**2
+          est_ustar2 = vmagn(iqw)*fm(iqw)*af(iqw)
+          est_dustar2dzo = vmagn(iqw)*fm(iqw)*daf 
           est_ustar = sqrt(est_ustar2)
-          est_dustardzo = sqrt(vmagn(iqw)*fm)*af(iqw)/(vkar*dgwater%zo(iqw))
+          est_dustardzo = sqrt(vmagn(iqw)*fm(iqw))*af(iqw)/(vkar*dgwater%zo(iqw))
           u10_neutral = est_ustar*log(10./dgwater%zo(iqw))/vkar
           if ( u10_neutral<=12.5 ) then
             est_zo = (0.018/grav)*est_ustar2
@@ -1913,15 +1912,15 @@ select case(zomode)
           end if
         else                    ! unstable water points
           den=1.+af(iqw)*cms*2.*bprm*sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))
-          fm=1.-2.*bprm*ri(iqw)/den
+          fm(iqw)=1.-2.*bprm*ri(iqw)/den
           dden=daf*cms*2.*bprm*sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))+af(iqw)*cms*bprm*sqrt(-ri(iqw))*dumazmin &
               /(sqrt(dumazmin/dgwater%zo(iqw))*dgwater%zo(iqw)**2)
           dfm=2.*bprm*ri(iqw)*dden/(den**2)
-          est_ustar2 = vmagn(iqw)*fm*af(iqw)
-          est_dustar2dzo = vmagn(iqw)*(fm*daf+dfm*af(iqw))
+          est_ustar2 = vmagn(iqw)*fm(iqw)*af(iqw)
+          est_dustar2dzo = vmagn(iqw)*(fm(iqw)*daf+dfm*af(iqw))
           est_ustar = sqrt(est_ustar2)
-          est_dustardzo = sqrt(vmagn(iqw)*fm)*af(iqw)/(vkar*dgwater%zo(iqw)) + &
-                          sqrt(vmagn(iqw)/fm)*0.5*dfm*afroot
+          est_dustardzo = sqrt(vmagn(iqw)*fm(iqw))*af(iqw)/(vkar*dgwater%zo(iqw)) + &
+                          sqrt(vmagn(iqw)/fm(iqw))*0.5*dfm*afroot
           u10_neutral = est_ustar*log(10./dgwater%zo(iqw))/vkar
           if ( u10_neutral<=12.5 ) then
             est_zo = (0.018/grav)*est_ustar2
@@ -1955,8 +1954,8 @@ select case(zomode)
     factch=1.
     facqch=1.
   case(2) ! Beljaars
-    dgwater%zoh=max(zcoh1+zcoh2*gnu/(vmagn*sqrt(fm*af)),1.5E-7)
-    dgwater%zoq=max(zcoq1+zcoq2*gnu/(vmagn*sqrt(fm*af)),1.5E-7)
+    dgwater%zoh=max(zcoh1+zcoh2*gnu/(vmagn(:)*sqrt(fm(:)*af(:))),1.5E-7)
+    dgwater%zoq=max(zcoq1+zcoq2*gnu/(vmagn(:)*sqrt(fm(:)*af(:))),1.5E-7)
     do iqw = 1,imax
       dumazmins=max(atm_zmins(iqw),dgwater%zo(iqw)+0.2,dgwater%zoh(iqw)+0.2,dgwater%zoq(iqw)+0.2)
       aft(iqw)=vkar**2/(log(dumazmins/dgwater%zo(iqw))*log(dumazmins/dgwater%zoh(iqw)))
@@ -1970,14 +1969,14 @@ end select
 do iqw = 1,imax
   ! top  
   if (ri(iqw)>=0.) then
-    fm=1./(1.+bprm*ri(iqw))**2  ! no zo contrib for stable
-    fh=fm
-    fq=fm
+    fm(iqw)=1./(1.+bprm*ri(iqw))**2  ! no zo contrib for stable
+    fh=fm(iqw)
+    fq=fm(iqw)
   else  ! ri is -ve
     dumazmin=max(atm_zmin(iqw),dgwater%zo(iqw)+0.2)
     root=sqrt(-ri(iqw)*dumazmin/dgwater%zo(iqw))
     den=1.+cms*2.*bprm*af(iqw)*root
-    fm=1.-2.*bprm*ri(iqw)/den
+    fm(iqw)=1.-2.*bprm*ri(iqw)/den
     dumazmins=max(atm_zmins(iqw),dgwater%zo(iqw)+0.2)
     root=sqrt(-ri(iqw)*dumazmins/dgwater%zo(iqw))
     den=1.+chs*2.*bprm*factch(iqw)*aft(iqw)*root
@@ -1985,7 +1984,7 @@ do iqw = 1,imax
     den=1.+chs*2.*bprm*facqch(iqw)*afq(iqw)*root
     fq=1.-2.*bprm*ri(iqw)/den
   end if
-  dgwater%cd(iqw)=af(iqw)*fm*vmagn(iqw)
+  dgwater%cd(iqw)=af(iqw)*fm(iqw)*vmagn(iqw)
   dgwater%cdh(iqw)=aft(iqw)*fh*vmagn(iqw)
   dgwater%cdq(iqw)=afq(iqw)*fq*vmagn(iqw)
   dgwater%umod(iqw)=vmagn(iqw)
@@ -2471,7 +2470,7 @@ fl=2.*conc*(dt_tb-it_tn2)
 dhb=dt*(fl-dt_fb)/qice                ! Excess flux between water and ice layer
 dhb=max(dhb,-it_dic)
 dhb=min(dhb,dt_wavail*wrtrho/rhoic)
-flnew=dt_fb+dhb*qice/dt
+flnew = dt_fb*dt + dhb*qice/dt
 it_tn1=it_tn1+(flnew-fl)/(cpi*max(it_dic,himin)) ! Modify temperature if limit is reached
 it_tn2=it_tn2+(flnew-fl)/(cpi*max(it_dic,himin)) ! Modify temperature if limit is reached
 
@@ -2615,7 +2614,7 @@ fl=2.*conc*(dt_tb-it_tn1)
 dhb=dt*(fl-dt_fb)/qice                      ! Excess flux between water and ice layer
 dhb=max(dhb,-it_dic)
 dhb=min(dhb,dt_wavail*wrtrho/rhoic)
-flnew=dt_fb+dhb*qice/dt
+flnew=dt_fb*dt+dhb*qice/dt
 it_tn1=it_tn1+(flnew-fl)/(cpi*max(it_dic,himin)-gammi) ! modify temperature if limit is reached
 
 ! Bottom ablation or accretion
@@ -2757,7 +2756,7 @@ fl=2.*conb*(dt_tb-it_tn2)
 dhb=dt*(fl-dt_fb)/qice                   ! first guess of excess flux between water and ice layer
 dhb=max(dhb,-it_dic)
 dhb=min(dhb,dt_wavail*wrtrho/rhoic)
-flnew=dt_fb+dhb*qice/dt
+flnew=dt_fb*dt+dhb*qice/dt
 it_tn1=it_tn1+2.*(flnew-fl)/(cpi*max(it_dic,himin)) ! modify temperature if limit is reached
 it_tn2=it_tn2+2.*(flnew-fl)/(cpi*max(it_dic,himin)) ! modify temperature if limit is reached
 
@@ -2886,7 +2885,7 @@ fl=2.*conb*(dt_tb-it_tn1)                   ! flux between t1 and bottom
 dhb=dt*(fl-dt_fb)/qice                      ! first guess of excess flux between water and ice layer
 dhb=max(dhb,-it_dic)
 dhb=min(dhb,dt_wavail*wrtrho/rhoic)
-flnew=dt_fb+dhb*qice/dt                     ! final excess flux from below
+flnew=dt_fb*dt+dhb*qice/dt                     ! final excess flux from below
 it_tn1=it_tn1+(flnew-fl)/(cpi*max(it_dic,himin))  ! does nothing unless a limit is reached
 
 ! Bottom ablation or accretion
@@ -2984,12 +2983,12 @@ it_tsurf=(gammi*it_tsurf+cps*it_dsn*it_tn0+0.5*cpi*it_dic*(it_tn1+it_tn2))/gamm
 ! fluxes
 tnew=(it_tsurf*gamm/dt+dt_ftop+con*dt_tb)/(gamm/dt+con)    ! predictor temperature for flux calculation
 ! fix excessive flux
-f0=con*(dt_tb-tnew)                                                       ! first guess of flux from below
-dhb=dt*(f0-dt_fb)/qice                                                    ! excess flux converted to change in ice thickness
+f0=con*(dt_tb-tnew)                                        ! first guess of flux from below
+dhb=dt*(f0-dt_fb)/qice                                     ! excess flux converted to change in ice thickness
 dhb=max(dhb,-it_dic)
 dhb=min(dhb,dt_wavail*wrtrho/rhoic)
-f0=dhb*qice/dt+dt_fb                                                      ! final flux from below
-it_tsurf=it_tsurf+dt*(dt_ftop+f0)/gamm                     ! update ice/snow temperature
+f0=dhb*qice/dt+dt_fb*dt                                    ! final flux from below
+it_tsurf=it_tsurf+(dt*dt_ftop+f0)/gamm                     ! update ice/snow temperature
 
 ! Bottom ablation or accretion to balance energy budget
 it_dic=it_dic+dhb
@@ -3129,7 +3128,7 @@ d_nk=min(int(d_ndic/himin),2)
 
 ! radiation
 alb=     atm_vnratio*(dgice%visdiralb*atm_fbvis+dgice%visdifalb*(1.-atm_fbvis))+ &
-    (1.-atm_vnratio)*(dgice%visdifalb*atm_fbnir+dgice%visdifalb*(1.-atm_fbnir))
+    (1.-atm_vnratio)*(dgice%nirdiralb*atm_fbnir+dgice%nirdifalb*(1.-atm_fbnir))
 ! allow penetrating radiation to be stored up to some maximum value
 where ( d_ndic>icemin )
   eye=0.35  

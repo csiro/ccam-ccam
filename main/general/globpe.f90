@@ -864,7 +864,11 @@ do ktau = 1,ntau   ! ****** start of main time loop
  
   ! SCRN -------------------------------------------------------  
   if ( rescrn>0 ) then
-    call autoscrn(1,ifull)
+    !$omp parallel do schedule(static)  
+    do tile = 1,ntiles  
+      call autoscrn(tile)
+    end do  
+    !$omp end parallel do
   end if
 
   ! Diagnose CAPE, CIN and LI ----------------------------------
@@ -1596,7 +1600,7 @@ implicit none
 
 integer, intent(inout) :: koundiag
 integer iq, k
-real, dimension(ifull) :: spare1, spare2
+real spare1, spare2
 
 precip(1:ifull)            = precip(1:ifull) + real(condx,8)
 !precc(1:ifull)            = precc(1:ifull) + real(condc,8) ! currently inside convection parameterisations
@@ -1653,18 +1657,18 @@ snowmelt_ave(1:ifull)      = snowmelt_ave(1:ifull) + real(snowmelt,8)
 evspsbl_ave(1:ifull)       = evspsbl_ave(1:ifull) + real(evspsbl,8)
 sbl_ave(1:ifull)           = sbl_ave(1:ifull) + real(sbl,8)
 
-spare1(:) = u(1:ifull,1)**2 + v(1:ifull,1)**2
-spare2(:) = u(1:ifull,2)**2 + v(1:ifull,2)**2
 do iq = 1,ifull
+  spare1 = u(iq,1)**2 + v(iq,1)**2
+  spare2 = u(iq,2)**2 + v(iq,2)**2
   if ( u10(iq)**2 > u10max(iq)**2 + v10max(iq)**2 ) then
-    u10max(iq) = u10(iq)*u(iq,1)/max(.001,sqrt(spare1(iq)))
-    v10max(iq) = u10(iq)*v(iq,1)/max(.001,sqrt(spare1(iq)))
+    u10max(iq) = u10(iq)*u(iq,1)/max(.001,sqrt(spare1))
+    v10max(iq) = u10(iq)*v(iq,1)/max(.001,sqrt(spare1))
   end if
-  if ( spare1(iq) > u1max(iq)**2+v1max(iq)**2 ) then
+  if ( spare1 > u1max(iq)**2+v1max(iq)**2 ) then
     u1max(iq) = u(iq,1)
     v1max(iq) = v(iq,1)
   end if
-  if ( spare2(iq) > u2max(iq)**2+v2max(iq)**2 ) then
+  if ( spare2 > u2max(iq)**2+v2max(iq)**2 ) then
     u2max(iq) = u(iq,2)
     v2max(iq) = v(iq,2)
   end if
@@ -1727,20 +1731,27 @@ hailrad_ave(1:ifull) = hailrad_ave(1:ifull) + 0.2*(dhail1_max(1:ifull)+dhail2_ma
 hailrad_max(1:ifull) = max( dhail1_max(1:ifull), dhail2_max(1:ifull), dhail3_max(1:ifull), &
     dhail4_max(1:ifull), dhail5_max(1:ifull), hailrad_max(1:ifull) )
 
+updraft_helicity_max(1:ifull) = max( updraft_helicity_max, updraft_helicity )
+updraft_helicity_min(1:ifull) = min( updraft_helicity_min, updraft_helicity )
+
 if ( output_windmax/=0 ) then
   do k = 1,kl
-    spare1 = u(1:ifull,k)**2 + v(1:ifull,k)**2
-    spare2 = u_max(1:ifull,k)**2 + v_max(1:ifull,k)**2
-    where ( spare2 > spare1 )
-      u_max(1:ifull,k) = u(1:ifull,k)
-      v_max(1:ifull,k) = v(1:ifull,k)
-    end where
+    do iq = 1,ifull  
+      spare1 = u(iq,k)**2 + v(iq,k)**2
+      spare2 = u_max(iq,k)**2 + v_max(iq,k)**2
+      if ( spare1 > spare2 ) then
+        u_max(iq,k) = u(iq,k)
+        v_max(iq,k) = v(iq,k)
+      end if
+    end do  
   end do
-  spare1 = u(1:ifull,1)**2 + v(1:ifull,1)**2
-  where ( u10(:)**2 > u10m_max(:)**2 + v10m_max(:)**2 )
-    u10m_max(:) = u10(:)*u(1:ifull,1)/max(.001,sqrt(spare1(1:ifull)))
-    v10m_max(:) = u10(:)*v(1:ifull,1)/max(.001,sqrt(spare1(1:ifull)))
-  end where
+  do iq = 1,ifull
+    if ( u10(iq)**2 > u10m_max(iq)**2 + v10m_max(iq)**2 ) then
+      spare1 = u(iq,1)**2 + v(iq,1)**2
+      u10m_max(iq) = u10(iq)*u(iq,1)/max(.001,sqrt(spare1))
+      v10m_max(iq) = u10(iq)*v(iq,1)/max(.001,sqrt(spare1))
+    end if
+  end do
 end if
 
 if ( ktau==ntau .or. mod(ktau,nperavg)==0 ) then
@@ -1818,8 +1829,6 @@ if ( ktau==ntau .or. mod(ktau,nperavg)==0 ) then
   cbas_ave(1:ifull)   = 1.1 - cbas_ave(1:ifull)/max(1.e-4,real(precc(:)))  ! 1.1 for no precc
   ctop_ave(1:ifull)   = 1.1 - ctop_ave(1:ifull)/max(1.e-4,real(precc(:)))  ! 1.1 for no precc
   hailrad_ave(1:ifull) = hailrad_ave(1:ifull)/min(ntau,nperavg)
-  updraft_helicity_max(1:ifull) = max( updraft_helicity_max, updraft_helicity )
-  updraft_helicity_min(1:ifull) = min( updraft_helicity_min, updraft_helicity )
  
   if ( ngas>0 ) then
     traver(1:ifull,1:kl,1:ngas) = traver(1:ifull,1:kl,1:ngas)/min(ntau,nperavg)

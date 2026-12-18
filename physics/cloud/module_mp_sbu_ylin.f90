@@ -474,8 +474,8 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
         av_s(iq,k) = best_a*viscmu(iq,k)*(2*grav*am_s(iq,k)/rho(iq,k)/ &
                          aa_s(iq,k)/(viscmu(iq,k)**2))**best_b
         bv_s(iq,k) = best_b*(bm_s(iq,k)-ba_s+2.)-1.
-        tmp_ss      = bm_s(iq,k)+mu_s+1.
-        tmp_sa(iq,k)= ba_s+mu_s+1.
+        tmp_ss = bm_s(iq,k)+mu_s+1.
+        tmp_sa(iq,k) = ba_s+mu_s+1.
       
         gam_ss(iq,k) = ggamma(tmp_ss)
         !gam_bm_s(iq,k) = ggamma(1.+bm_s(iq,k))
@@ -862,7 +862,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           fthru = 0.
           nfout = 0.
           nfthru = 0.
-          qnew = qsz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))
+          qnew = qsz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))  
           if ( qnew > 1.e-8 ) then
             ! Zhao 2022 - Row 2 Table 2 or Lin 2011 - Formula A3
             xlambdas = (am_s(iq,k)*gam_ss(iq,k)*nsz(iq,k)/qnew)**(1./bm_s(iq,k))
@@ -938,7 +938,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
           fthru = 0.
           nfout = 0.
           nfthru = 0.
-          qnew = qiz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))
+          qnew = qiz(iq,k) + fluxin(iq)/(rho(iq,k)*dzw(iq,k))  
           if ( qnew > 1.e-8 ) then
             vtiold(iq,k) = 3.29*(rho(iq,k)*qnew)**0.16  ! Heymsfield and Donner
             alph = dtb*vtiold(iq,k)/dzw(iq,k)
@@ -1203,7 +1203,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
             if ((qvoqswz>=0.999.and.temcc<=-8.).or. &
               qvoqsiz>=1.08) then
               nidep = 5.*exp(0.304*(273.15-tem(iq,k))) ! m-3
-              nidep = min(nidep, 500.e8)           !5.e8) sny ! limit to 500 L-1
+              nidep = min(nidep, 5.e5)                 ! 500 L-1 = 5e5 m-3 ! limit suggested ST
               nidep = max(nidep/rho(iq,k), 0.)     ! convert to kg-1
               nidep = (nidep - niz(iq,k))*odtb
               midep = nidep*mi0
@@ -1350,7 +1350,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
                    vf2s*schmidt**0.33334* &
                    gg22*sqrt(tmp1) )
               tmp3=odtb*( qvz(iq,k)-qsiz )
-              tmp3=min(tmp3,0.)
+              !tmp3=min(tmp3,0.) ! removed by ST
 
               if( tmp2 <= 0.) then
                 tmp2=max( tmp2,tmp3)
@@ -1387,7 +1387,7 @@ subroutine clphy1d_ylin(dt_in, imax,                        &
                 ! ( (1.2*vtr-0.95*vts)**2+0.08*vtr*vts)**0.5/rho(k)
                 tmp2=tmpb**2*olambdar*(5.0*tmpb+2.0*tmpc+0.5*tmpa)
                 tmp3=tmp1*rhosnow*tmp2
-                pracs=min( tmp3,qszodt )
+                pracs=0. !pracs=min( tmp3,qszodt ) ! ST disabled pracs
                 !
                 ! (10) ACCRETION OF RAIN BY SNOW (Psacr): Lin (28)
                 !

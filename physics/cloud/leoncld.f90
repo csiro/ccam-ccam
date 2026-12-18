@@ -725,6 +725,7 @@ do n = 1,njumps
       ! Graupel ---------------------------------------------------------------------------
       sublflux(:) = 0.
       fluxgraupel(:) = fluxgraupel + fluxautograupel(:,k)*tdt/tdt_in
+      mxclfrgraupel(:) = max( mxclfrgraupel(:), cfautograupel(:,k) )
       
       ! Detect max/random overlap clouds that are separated by a clear layer
       where ( (stratcloud(:,k)>=1.e-10.and.stratcloud(:,k+1)<1.e-10) .or. nmr==0 )
@@ -900,6 +901,7 @@ do n = 1,njumps
       ! Snow ------------------------------------------------------------------------------
       sublflux(:) = 0.
       fluxsnow(:) = fluxsnow + fluxautosnow(:,k)*tdt/tdt_in
+      mxclfrsnow(:) = max( mxclfrsnow(:), cfautosnow(:,k) )
       
       ! Detect max/random overlap clouds that are separated by a clear layer
       where ( (stratcloud(:,k)>=1.e-10.and.stratcloud(:,k+1)<1.e-10) .or. nmr==0 )
@@ -1237,6 +1239,7 @@ do n = 1,njumps
 
     ! Add flux of melted snow to fluxrain
     fluxrain(:) = fluxrain(:) + fluxmelt(:) + fluxautorain(:,k)*tdt/tdt_in
+    mxclfrrain(:) = max( mxclfrrain(:), cfautorain(:,k) )
     mxclfrrain(:) = max( mxclfrrain(:), cfmelt(:) )
     
     ! Detect maximum/random overlap clouds that are separated by a clear layer

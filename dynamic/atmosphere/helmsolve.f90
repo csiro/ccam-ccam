@@ -290,7 +290,8 @@ else ! e.g. -2900 or -3900
           dsol(iq,k)=                                       &
             ( zzn(iq)*s(in(iq),k) + zzw(iq)*s(iw(iq),k)     &
             + zze(iq)*s(ie(iq),k) + zzs(iq)*s(is(iq),k)     &
-            -helm(iq,k)*s(iq,k)-rhs(iq,k) )/helm(iq,k)
+            +(zz(iq)-helm(iq,k))*s(iq,k)-rhs(iq,k) )        &
+            /(helm(iq,k)-zz(iq))
           s_new(iq,k) = s(iq,k) + accel(k)*dsol(iq,k)
         end do  
       end do ! k loop
@@ -303,7 +304,8 @@ else ! e.g. -2900 or -3900
           dsol(iq,k)=                                      &
             ( zzn(iq)*s(in(iq),k) + zzw(iq)*s(iw(iq),k)    &
             + zze(iq)*s(ie(iq),k) + zzs(iq)*s(is(iq),k)    &
-            -helm(iq,k)*s(iq,k)-rhs(iq,k) )/helm(iq,k)
+            +(zz(iq)-helm(iq,k))*s(iq,k)-rhs(iq,k) )       &
+            /(helm(iq,k)-zz(iq))
           s(iq,k) = s(iq,k) + accel(k)*dsol(iq,k)
         end do  
       end do ! k loop

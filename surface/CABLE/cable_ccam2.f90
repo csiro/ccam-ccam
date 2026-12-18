@@ -791,7 +791,7 @@ select case (ccycle)
       casaflux%crmplant(:,leaf) = 0._8
       ! update for POP
       if ( cable_pop==1 ) then
-        if ( jmonth/=12 .or. idoy/=1 ) then
+        if ( jmonth/=2 .or. idoy/=29 ) then
           ! do not update for extra day in leap year  
           casaflux%stemnpp = casaflux%stemnpp + casaflux%cnpp*casaflux%fracCalloc(:,2)*0.7_8
           casabal%LAImax = max(casamet%glai, casabal%LAImax)
@@ -836,7 +836,7 @@ end select
 ! POP
 if ( cable_pop==1 ) then
   ! update once per year
-  if ( jmonth==12 .and. idoy==0 .and. mod(ktau,npercasa)==0 ) then
+  if ( jmonth==12 .and. jday==31 .and. mod(ktau,npercasa)==0 ) then
     call popdriver(casabal,casaflux,pop,veg)
     ! reset stemnpp, LAImax, Cleafmean and Crootmean for next call
     casaflux%stemnpp  = 0._8
@@ -961,7 +961,7 @@ do nb = 1,tdata(tile)%maxnb
   snage(js:je) = snage(js:je) + &
       unpack(sv(is:ie)*real(ssnow%snage(is:ie)),tdata(tile)%tmap(:,nb),0.)      ! used in radiation (for nsib==3)
   snowd(js:je) = snowd(js:je) + unpack(sv(is:ie)*real(ssnow%snowd(is:ie)),tdata(tile)%tmap(:,nb),0.)
-  snowmelt(js:je) = snowmelt(js:je) + unpack(sv(is:ie)*real(ssnow%smelt(is:ie)),tdata(tile)%tmap(:,nb),0.)
+  snowmelt(js:je) = snowmelt(js:je) + unpack(sv(is:ie)*real(ssnow%smelt(is:ie)*dtr8),tdata(tile)%tmap(:,nb),0.)
   evspsbl_l(js:je) = evspsbl_l(js:je) + unpack(sv(is:ie)*real((canopy%fev(is:ie)+canopy%fesp(is:ie) &
                               +canopy%fess(is:ie)/ssnow%cls(is:ie))/hl),tdata(tile)%tmap(:,nb),0.)
   sbl_l(js:je) = sbl_l(js:je) + unpack(sv(is:ie)*real(ssnow%evapsn(is:ie)/dtr8),tdata(tile)%tmap(:,nb),0.)
@@ -1118,6 +1118,7 @@ integer, dimension(maxtile,2), intent(in) :: tind
 logical, dimension(imax,maxtile), intent(in) :: tmap
 integer, intent(in) :: maxnb
 real, dimension(imax) :: fpn,frd,frp,frs
+real, dimension(size(sv)) :: wgt
 integer :: is, ie
 
 if ( nsib/=6 .and. nsib/=7 ) then
@@ -1133,11 +1134,14 @@ do nb = 1,maxnb
   is = tind(nb,1)
   ie = tind(nb,2)
   where ( veg%iveg(is:ie)==mvegt )
-    fpn = fpn + unpack(sv(is:ie)*real(canopy%fpn(is:ie)),  tmap(:,nb),0.)
-    frd = frd + unpack(sv(is:ie)*real(canopy%frday(is:ie)),tmap(:,nb),0.)
-    frp = frp + unpack(sv(is:ie)*real(canopy%frp(is:ie)),  tmap(:,nb),0.)
-    frs = frs + unpack(sv(is:ie)*real(canopy%frs(is:ie)),  tmap(:,nb),0.)
+    wgt(is:ie) = 1.
+  elsewhere
+    wgt(is:ie) = 0.
   end where
+  fpn = fpn + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%fpn(is:ie)),  tmap(:,nb),0.)
+  frd = frd + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%frday(is:ie)),tmap(:,nb),0.)
+  frp = frp + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%frp(is:ie)),  tmap(:,nb),0.)
+  frs = frs + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%frs(is:ie)),  tmap(:,nb),0.)
 end do
   
 select case( mode )

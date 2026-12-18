@@ -94,13 +94,11 @@ do nstart = 1,ntr,nagg
   call intssync_send(nlen)
 
   ! Loop over points that need to be calculated for this process
-  !$omp parallel
   do nn = 1,nlen
     async_counter = mod(nn-1, async_length)        
     call calcdephost(sx,s(:,:,nn-1+nstart),nface,xg,yg,nn,nfield,intsch,async_counter)
   end do
   !$acc wait
-  !$omp end parallel
     
   call intssync_recv(s(:,:,nstart:nend))  
 
@@ -193,8 +191,6 @@ end if
 nlen = nn
 call intssync_send(nlen)
 
-!$omp parallel
-
 ! Loop over points that need to be calculated for this process
 nn = 1
 async_counter = mod(nn-1, async_length)
@@ -219,7 +215,6 @@ if ( present(sd) ) then
 end if
 
 !$acc wait
-!$omp end parallel
 
 if ( present(sd) .and. present(sc) .and. present(sb) ) then
   call intssync_recv(ta=sa,tb=sb,tc=sc,td=sd)
@@ -249,15 +244,12 @@ if ( present(se) ) then
   nlen = nn
   call intssync_send(nlen)
 
-  !$omp parallel
-
   ! Loop over points that need to be calculated for this process
   nn = 1
   async_counter = mod(nn-1, async_length)
   call calcdephost(sx,se,nface,xg,yg,nn,nfield,intsch,async_counter)
 
   !$acc wait
-  !$omp end parallel
 
   call intssync_recv(ta=se)
     
@@ -737,7 +729,7 @@ if ( intsch==1 ) then
 #ifdef _OPENACC
     !$acc parallel loop collapse(2) copyout(s) present(sx,xg,yg,nface) async(async_counter)
 #else
-    !$omp do schedule(static) private(k,iq,idel,xxg,jdel,yyg)                        &
+    !$omp parallel do schedule(static) private(k,iq,idel,xxg,jdel,yyg)               &
     !$omp private(n,cmul_1,cmul_2,cmul_3,cmul_4,dmul_2,dmul_3,emul_1,emul_2,emul_3)  &
     !$omp private(emul_4,rmul_1,rmul_2,rmul_3,rmul_4)                                &
     !$omp private(sx_0m,sx_1m,sx_m0,sx_00,sx_10,sx_20,sx_m1,sx_01)                   &
@@ -787,7 +779,7 @@ if ( intsch==1 ) then
 #ifdef _OPENACC
     !$acc end parallel loop
 #else
-    !$omp end do nowait
+    !$omp end parallel do
 #endif
 
   else              ! (nfield<mh_bs)
@@ -795,7 +787,7 @@ if ( intsch==1 ) then
 #ifdef _OPENACC      
     !$acc parallel loop collapse(2) copyout(s) present(sx,xg,yg,nface) async(async_counter)
 #else
-    !$omp do schedule(static) private(k,iq,idel,xxg,jdel,yyg)                        &
+    !$omp parallel do schedule(static) private(k,iq,idel,xxg,jdel,yyg)               &
     !$omp private(n,cmul_1,cmul_2,cmul_3,cmul_4,dmul_2,dmul_3,emul_1,emul_2,emul_3)  &
     !$omp private(emul_4,rmul_1,rmul_2,rmul_3,rmul_4,cmax,cmin)                      &
     !$omp private(sx_0m,sx_1m,sx_m0,sx_00,sx_10,sx_20,sx_m1,sx_01)                   &
@@ -848,7 +840,7 @@ if ( intsch==1 ) then
 #ifdef _OPENACC
     !$acc end parallel loop
 #else
-    !$omp end do nowait
+    !$omp end parallel do
 #endif
 
   end if ! nfield<mh_bs
@@ -862,7 +854,7 @@ else     ! if(intsch==1)then
 #ifdef _OPENACC
         !$acc parallel loop collapse(2) copyout(s) present(sx,xg,yg,nface) async(async_counter)
 #else
-        !$omp do schedule(static) private(k,iq,idel,xxg,jdel,yyg)                        &
+        !$omp parallel do schedule(static) private(k,iq,idel,xxg,jdel,yyg)               &
         !$omp private(n,cmul_1,cmul_2,cmul_3,cmul_4,dmul_2,dmul_3,emul_1,emul_2,emul_3)  &
         !$omp private(emul_4,rmul_1,rmul_2,rmul_3,rmul_4)                                &
         !$omp private(sx_0m,sx_1m,sx_m0,sx_00,sx_10,sx_20,sx_m1,sx_01)                   &
@@ -913,7 +905,7 @@ else     ! if(intsch==1)then
 #ifdef _OPENACC
         !$acc end parallel loop
 #else
-        !$omp end do nowait
+        !$omp end parallel do
 #endif
       
   else
@@ -921,7 +913,7 @@ else     ! if(intsch==1)then
 #ifdef _OPENACC
     !$acc parallel loop collapse(2) copyout(s) present(sx,xg,yg,nface) async(async_counter)
 #else
-    !$omp do schedule(static) private(k,iq,idel,xxg,jdel,yyg)                        &
+    !$omp parallel do schedule(static) private(k,iq,idel,xxg,jdel,yyg)               &
     !$omp private(n,cmul_1,cmul_2,cmul_3,cmul_4,dmul_2,dmul_3,emul_1,emul_2,emul_3)  &
     !$omp private(emul_4,rmul_1,rmul_2,rmul_3,rmul_4,cmax,cmin)                      &
     !$omp private(sx_0m,sx_1m,sx_m0,sx_00,sx_10,sx_20,sx_m1,sx_01)                   &
@@ -974,7 +966,7 @@ else     ! if(intsch==1)then
 #ifdef _OPENACC
     !$acc end parallel loop
 #else
-    !$omp end do nowait
+    !$omp end parallel do
 #endif
       
   end if

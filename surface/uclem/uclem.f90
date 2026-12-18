@@ -1115,7 +1115,7 @@ real, dimension(size(ilzom)) :: lna,thetavstar,integralh
 
 lna=olzoh-ilzom
 call dyerhicks(integralh,z_on_l,cd,thetavstar,thetav,sthetav,a_umag,zmin,ilzom,lna,mode)
-invres=vkar*sqrt(cd)*a_umag/integralh
+invres=vkar*sqrt(cd)/integralh
 olzoh=lna+ilzom
 
 return
@@ -1484,7 +1484,7 @@ do l = 1,ncyits
   
   ! calculate canyon road latent heat flux
   aa=rdhyd%surfwater/ddt+a_rnd+rdsnmelt
-  eg_road=lv*min(a_rho*d_roaddelta*(roadqsat-d_canyonmix)*acond_road,aa)
+  eg_road=lv*min(a_rho*dumroaddelta*(roadqsat-d_canyonmix)*acond_road,aa)
   
   ! Calculate longwave radiation emitted from the canyon floor
   ! MJT notes - This could be included within the iterative solver for snow and vegetation temperatures.
@@ -2220,6 +2220,7 @@ dts=rfsntemp + (rfsntemp+urbtemp)*0.61*rfsnqsat
 call getinvres(acond_rfsn,cdrfsn,z_on_l,lzotdum,lzosnow,d_rfdzmin,dts,dtt,a_umag,1)
 ! acond_rfsn is multiplied by a_umag
 
+! calculate roof snow latent heat and ground fluxes
 where ( d_rfsndelta>0. )
   rfsnmelt=min(max(0.,rfsntemp+(urbtemp-273.16))*icecp*rfhyd%snow/(ddt*lf),rfhyd%snow/ddt)
   rg_rfsn=snowemiss*(a_rg-sbconst*(rfsntemp+urbtemp)**4)

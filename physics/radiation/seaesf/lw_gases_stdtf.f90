@@ -2828,7 +2828,7 @@ real, dimension(:)  , intent(out)  :: &
                                     (trns_interp_lvl_ps8_nf(kp,k,2) +&
                                      trns_interp_lvl_ps8_nf(kp,k,3) - &
                                      2.0* &
-                                     trns_interp_lvl_ps_nf(kp,k,1))*  &
+                                     trns_interp_lvl_ps8_nf(kp,k,1))*  &
                                      1000.
             enddo
           enddo
@@ -2859,7 +2859,7 @@ real, dimension(:)  , intent(out)  :: &
             d2gast8_lvlcts(kp)  = .0016*  &
                                   (trns_interp_lvl_ps8_nf(kp,1,2) +  &
                                    trns_interp_lvl_ps8_nf(kp,1,3) - &
-                                  2.0*trns_interp_lvl_ps_nf(kp,1,1))*  &
+                                  2.0*trns_interp_lvl_ps8_nf(kp,1,1))*  &
                                   1000.
           enddo
         endif

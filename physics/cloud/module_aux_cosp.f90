@@ -1,6 +1,6 @@
 module module_aux_cosp 
 
-#ifdef CSOP
+#ifdef COSP
   use cosp_kinds,          only: wp
   USE MOD_COSP_CONFIG,     ONLY: R_UNDEF,PARASOL_NREFL,LIDAR_NCAT,LIDAR_NTYPE,SR_BINS,    &
                                  N_HYDRO,RTTOV_MAX_CHANNELS,numMISRHgtBins,               &
@@ -71,7 +71,7 @@ module module_aux_cosp
   integer, save :: ncolumns=100 !20
   logical, save :: cloud_simulator_ready = .false.
 
-#ifdef CSOP
+#ifdef COSP
   ! ====================================================================================================
   ! There are 2 input for COSP: vertical profile and optical inputs  
   ! Below is the input for the optical calculation
@@ -297,7 +297,7 @@ contains
 
   implicit none
 
-#ifdef CSOP
+#ifdef COSP
   integer                     :: end_idx, start_idx, nPtsPerIt, iii, jjj, kkk, cnttt
   real                        :: rong, year, kdate, month
   real, dimension(imax)       :: uas, vas, umag, seaice
@@ -915,7 +915,7 @@ endif
   end subroutine cloud_simulator
   
 
-#ifdef CSOP  
+#ifdef COSP  
   !===================================================================================================
   ! SUBROUTINE construct_cospIN
   !

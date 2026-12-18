@@ -611,157 +611,191 @@ if ( cable_pop==1 ) then
     do n = 1,maxtile  
       write(vname,'("t",I1.1,"_pop_grid_cmass_sum")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%cmass_sum
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%cmass_sum = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_cmass_sum_old")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%cmass_sum_old
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%cmass_sum_old = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_cheartwood_sum")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%cheartwood_sum
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%cheartwood_sum = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_csapwood_sum")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%csapwood_sum
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%csapwood_sum = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_csapwood_sum_old")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%csapwood_sum_old
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%csapwood_sum_old = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_densindiv")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%densindiv
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%densindiv = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_height_mean")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%height_mean
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%height_mean = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_height_max")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%height_max
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%height_max = dat_out(1:np_pop) 
       write(vname,'("t",I1.1,"_pop_grid_basal_area")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%basal_area
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%basal_area = dat_out(1:np_pop) 
       write(vname,'("t",I1.1,"_pop_grid_sapwood_loss")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%sapwood_loss
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%sapwood_loss = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area_loss")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%sapwood_area_loss
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%sapwood_area_loss = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_stress_mortality")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%stress_mortality
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%stress_mortality = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_crowding_mortality")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%crowding_mortality
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%crowding_mortality = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_fire_mortality")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%fire_mortality
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%fire_mortality = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_cat_mortality")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%cat_mortality
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%cat_mortality = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_res_mortality")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%res_mortality
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%res_mortality = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_growth")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%growth
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%growth = dat_out(1:np_pop) 
       write(vname,'("t",I1.1,"_pop_grid_area_growth")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%area_growth
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%area_growth = dat_out(1:np_pop) 
       write(vname,'("t",I1.1,"_pop_grid_crown_cover")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%crown_cover
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%crown_cover = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_crown_area")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%crown_area
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%crown_area = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_crown_volume")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%crown_volume
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%crown_volume = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%sapwood_area
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%sapwood_area = dat_out(1:np_pop) 
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area_old")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%sapwood_area_old
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%sapwood_area_old = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_KClump")') n  
       call histrd(iarchi-1,ierr,vname,dat,ifull)
+      dat_out(1:np_pop) = pop%pop_grid(:)%KClump
       call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
       pop%pop_grid(:)%KClump = dat_out(1:np_pop)
       write(vname,'("t",I1.1,"_pop_grid_freq_age")') n
       call histrd(iarchi-1,ierr,vname,datage,ifull)
       do k = 1,POP_AGEMAX
+        dat_out(1:np_pop) = pop%pop_grid(:)%freq_age(k)
         call pop_pack(datage(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%freq_age(k) = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_biomass_age")') n
       call histrd(iarchi-1,ierr,vname,datage,ifull)
       do k = 1,POP_AGEMAX
+        dat_out(1:np_pop) = pop%pop_grid(:)%biomass_age(k) 
         call pop_pack(datage(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%biomass_age(k) = dat_out(1:np_pop)
       end do
       do ll = 1,POP_NLAYER
         write(vname,'("t",I1.1,"_pop_grid_biomass",I1.1)') n,ll  
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%biomass(ll)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%biomass(ll) = dat_out(1:np_pop)
       end do
       do ll = 1,POP_NLAYER
         write(vname,'("t",I1.1,"_pop_grid_density",I1.1)') n,ll
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%density(ll)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%density(ll) = dat_out(1:np_pop)
       end do  
       do ll = 1,POP_NLAYER
         write(vname,'("t",I1.1,"_pop_grid_hmean",I1.1)') n,ll  
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%hmean(ll)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%hmean(ll) = dat_out(1:np_pop)
       end do  
       do ll = 1,POP_NLAYER
         write(vname,'("t",I1.1,"_pop_grid_hmax",I1.1)') n,ll
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%hmax(ll)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%hmax(ll) = dat_out(1:np_pop)
       end do
       do hh = 1,POP_HEIGHT_BINS
         write(vname,'("t",I1.1,"_pop_grid_cmass_stem_bin",I2.2)') n,hh  
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%cmass_stem_bin(hh)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n)) 
         pop%pop_grid(:)%cmass_stem_bin(hh) = dat_out(1:np_pop)
       end do  
       do hh = 1,POP_HEIGHT_BINS
         write(vname,'("t",I1.1,"_pop_grid_densindiv_bin",I2.2)') n,hh
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%densindiv_bin(hh)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%densindiv_bin(hh) = dat_out(1:np_pop)
       end do
       do hh = 1,POP_HEIGHT_BINS
         write(vname,'("t",I1.1,"_pop_grid_height_bin",I2.2)') n,hh  
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%height_bin(hh)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%height_bin(hh) = dat_out(1:np_pop)
       end do
       do hh = 1,POP_HEIGHT_BINS
         write(vname,'("t",I1.1,"_pop_grid_diameter_bin",I2.2)') n,hh
         call histrd(iarchi-1,ierr,vname,dat,ifull)
+        dat_out(1:np_pop) = pop%pop_grid(:)%diameter_bin(hh)
         call pop_pack(dat,dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%diameter_bin(hh) = dat_out(1:np_pop)
       end do
@@ -769,6 +803,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_n_age",I1.1)') n,dd  
         call histrd(iarchi-1,ierr,vname,dat,ifull)
         dati = nint(dat)  
+        dati_out(1:np_pop) = pop%pop_grid(:)%n_age(dd)
         call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%n_age(dd) = dati_out(1:np_pop)
       end do  
@@ -776,156 +811,182 @@ if ( cable_pop==1 ) then
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
         dati = nint(datpatch(:,k))  
+        dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%id
         call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%id = dati_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_freq")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%freq(k)
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%freq(k) = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_freq_old")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%freq_old(k)
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%freq_old(k) = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_factor_recruit")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%factor_recruit
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%factor_recruit = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_pgap")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%pgap 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%pgap = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_lai")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%lai
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%lai = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_biomass")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%biomass
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%biomass = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_biomass_old")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%biomass_old
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%biomass_old = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood         
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_heartwood")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%heartwood 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%heartwood = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_old")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood_old 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood_old = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood_area 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood_area = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area_old")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood_area_old 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood_area_old = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_stress_mortality")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%stress_mortality 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%stress_mortality = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_fire_mortality")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%fire_mortality  
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%fire_mortality = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_cat_mortality")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%cat_mortality
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%cat_mortality = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_crowding_mortality")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%crowding_mortality  
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%crowding_mortality = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_cpc")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%cpc  
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%cpc = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_mortality")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%mortality 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%mortality = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_loss")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood_loss 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood_loss = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area_loss")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%sapwood_area_loss 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%sapwood_area_loss = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_growth")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%growth  
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%growth = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_area_growth")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%area_growth 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%area_growth = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_NPP")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%frac_NPP  
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%frac_NPP = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_respiration")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%frac_respiration 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%frac_respiration = dat_out(1:np_pop)
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_light_uptake")') n
       call histrd(iarchi-1,ierr,vname,datpatch,ifull)
       do k = 1,POP_NPATCH
+        dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%frac_light_uptake 
         call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
         pop%pop_grid(:)%patch(k)%frac_light_uptake = dat_out(1:np_pop)
       end do
@@ -934,6 +995,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH
           dati = nint(datpatch(:,k))  
+          dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%disturbance_interval(dd)
           call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%disturbance_interval(dd) = dati_out(1:np_pop)
         end do
@@ -943,6 +1005,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH
           dati = nint(datpatch(:,k))   
+          dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%first_disturbance_year(dd)
           call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%first_disturbance_year(dd) = dati_out(1:np_pop)
         end do
@@ -952,6 +1015,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH
           dati = nint(datpatch(:,k)) 
+          dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%age(dd)
           call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%age(dd) = dati_out(1:np_pop)
         end do
@@ -961,6 +1025,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH
           dati = nint(datpatch(:,k))  
+          dati_out(1:np_pop) = pop%pop_grid(:)%ranked_age_unique(k,dd)
           call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%ranked_age_unique(k,dd) = dati_out(1:np_pop)
         end do
@@ -969,6 +1034,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_freq_ranked_age_unique",I1.1)') n,dd
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH
+          dat_out(1:np_pop) = pop%pop_grid(:)%freq_ranked_age_unique(k,dd) 
           call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%freq_ranked_age_unique(k,dd) = dat_out(1:np_pop)
         end do
@@ -978,6 +1044,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH  
           dati = nint(datpatch(:,k))  
+          dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%ncohort
           call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%layer(ll)%ncohort = dati_out(1:np_pop)
         end do
@@ -986,6 +1053,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_patch_layer",I1.1,"_biomass")') n,ll
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH  
+          dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%biomass 
           call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%layer(ll)%biomass = dat_out(1:np_pop)
         end do
@@ -994,6 +1062,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_patch_layer",I1.1,"_density")') n,ll
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH  
+          dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%density 
           call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%layer(ll)%density = dat_out(1:np_pop)
         end do
@@ -1002,6 +1071,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_patch_layer",I1.1,"_hmean")') n,ll
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH  
+          dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%hmean 
           call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%layer(ll)%hmean = dat_out(1:np_pop)
         end do
@@ -1010,6 +1080,7 @@ if ( cable_pop==1 ) then
         write(vname,'("t",I1.1,"_pop_grid_patch_layer",I1.1,"_hmax")') n,ll
         call histrd(iarchi-1,ierr,vname,datpatch,ifull)
         do k = 1,POP_NPATCH  
+          dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%hmax 
           call pop_pack(datpatch(:,k),dat_out(1:np_pop),nmp(:,n))
           pop%pop_grid(:)%patch(k)%layer(ll)%hmax = dat_out(1:np_pop)
         end do
@@ -1020,6 +1091,7 @@ if ( cable_pop==1 ) then
         do cc = 1,POP_NCOHORT                  
           do k = 1,POP_NPATCH
             dati = nint(datpc(:,k,cc))  
+            dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%age
             call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%age = dati_out(1:np_pop)
           end do  
@@ -1031,6 +1103,7 @@ if ( cable_pop==1 ) then
         do cc = 1,POP_NCOHORT    
           do k = 1,POP_NPATCH
             dati = nint(datpc(:,k,cc))  
+            dati_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%id
             call pop_pack(dati,dati_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%id = dati_out(1:np_pop)
           end do  
@@ -1041,6 +1114,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT    
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%biomass 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%biomass = dat_out(1:np_pop)
           end do  
@@ -1051,6 +1125,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT    
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%density 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%density = dat_out(1:np_pop)
           end do  
@@ -1061,6 +1136,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT    
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_resource_uptake 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_resource_uptake = dat_out(1:np_pop)
           end do  
@@ -1071,6 +1147,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT    
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_light_uptake 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_light_uptake = dat_out(1:np_pop)
           end do  
@@ -1081,6 +1158,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_interception 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_interception = dat_out(1:np_pop)
           end do  
@@ -1091,6 +1169,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_respiration 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_respiration = dat_out(1:np_pop)
           end do  
@@ -1101,6 +1180,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_NPP 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%frac_NPP = dat_out(1:np_pop)
           end do  
@@ -1111,6 +1191,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%respiration_scalar 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%respiration_scalar = dat_out(1:np_pop)
           end do  
@@ -1121,6 +1202,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%crown_area  
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%crown_area = dat_out(1:np_pop)
           end do  
@@ -1131,6 +1213,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Pgap 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Pgap = dat_out(1:np_pop)
           end do  
@@ -1141,6 +1224,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%height 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%height = dat_out(1:np_pop)
           end do  
@@ -1151,6 +1235,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%diameter 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%diameter = dat_out(1:np_pop)
           end do  
@@ -1161,6 +1246,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%sapwood  
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%sapwood = dat_out(1:np_pop)
           end do  
@@ -1171,6 +1257,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%heartwood  
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%heartwood = dat_out(1:np_pop)
           end do  
@@ -1181,6 +1268,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%sapwood_area 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%sapwood_area = dat_out(1:np_pop)
           end do  
@@ -1191,6 +1279,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%basal_area 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%basal_area = dat_out(1:np_pop)
           end do  
@@ -1201,6 +1290,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%LAI 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%LAI = dat_out(1:np_pop)
           end do  
@@ -1211,6 +1301,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Cleaf 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Cleaf = dat_out(1:np_pop)
           end do  
@@ -1221,6 +1312,7 @@ if ( cable_pop==1 ) then
         call histrd(iarchi-1,ierr,vname,datpc,ifull)
         do cc = 1,POP_NCOHORT
           do k = 1,POP_NPATCH  
+            dat_out(1:np_pop) = pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Croot 
             call pop_pack(datpc(:,k,cc),dat_out(1:np_pop),nmp(:,n))
             pop%pop_grid(:)%patch(k)%layer(ll)%cohort(cc)%Croot = dat_out(1:np_pop)
           end do  
@@ -1278,17 +1370,17 @@ integer, intent(in) :: mm
 integer nb, k, msize
 real, dimension(:,:), intent(in) :: dat_in
 real(kind=8), dimension(:,:), intent(inout) :: dat_out
-real(kind=8), dimension(size(dat_out,1)) :: dummy_unpack
+real(kind=8), dimension(size(dat_out,1)) :: dummy_pack
 
 msize = size(dat_in,2)
 
 do k = 1,msize
+  dummy_pack(:) = 0.
   do nb = 1,maxnb
-    dummy_unpack(:) = 0._8  
-    call cable_pack(dat_in(:,k),dummy_unpack(:),nb)
+    call cable_pack(dat_in(:,k),dummy_pack(:),nb)
   end do
-  where ( veg%iveg(:)==mm .and. dummy_unpack(:)>1.e-8_8 )
-    dat_out(:,k) = dummy_unpack(:)
+  where ( veg%iveg(:)==mm .and. dummy_pack(:)>1.e-8_8 )
+    dat_out(:,k) = dummy_pack(:)
   end where
 end do
 

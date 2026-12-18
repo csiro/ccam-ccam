@@ -3157,6 +3157,7 @@ iday_r = newdate_r
 ! calculate number of months since start of kdate year
 diffyear = iyear_r - iyear0
 months = diffyear*12 + imonth_r - 1  
+months = min( max( months, -1 ), 13 )  ! this should never exceed 13 as each simulation is for one month
 
 if ( leap==0 ) then ! 365 day calendar
   mdays = (/-31,0,31,59,90,120,151,181,212,243,273,304,334,365,396/)

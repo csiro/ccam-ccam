@@ -499,13 +499,13 @@ select case ( interp_ncloud(ldr,ncloud) )
     stras_rsno(:,:) = zEFFS1D(:,:)
     stras_rrai(:,:) = zEFFR1D(:,:)
 
-    fluxr(:,1)      = pptrain(:)
+    fluxr(:,1)      = pptrain(:)/dt
     fluxr(:,2:kl)   = zfluxr(:,1:kl-1)  ! flux for aerosol calculation
-    fluxi(:,1)      = pptice(:)
+    fluxi(:,1)      = pptice(:)/dt
     fluxi(:,2:kl)   = zfluxi(:,1:kl-1)
-    fluxs(:,1)      = pptsnow(:)*(1.-riz(:,1))
+    fluxs(:,1)      = pptsnow(:)*(1.-riz(:,1))/dt
     fluxs(:,2:kl)   = zfluxs(:,1:kl-1)*(1.-riz(:,1:kl-1))
-    fluxg(:,1)      = pptsnow(:)*riz(:,1)
+    fluxg(:,1)      = pptsnow(:)*riz(:,1)/dt
     fluxg(:,2:kl)   = zfluxs(:,1:kl-1)*riz(:,1:kl-1)
     fluxm(:,1:kl-1) = zfluxm(:,1:kl-1)
     fluxm(:,kl)     = 0.
@@ -659,13 +659,13 @@ select case ( interp_ncloud(ldr,ncloud) )
       stras_rsno(js:je,:) = zEFFS1D(1:imax,:)
       stras_rrai(js:je,:) = zEFFR1D(1:imax,:)
 
-      fluxr(js:je,1)      = pptrain(1:imax)
-      fluxr(js:je,2:kl)   = zfluxr(1:imax,1:kl-1)  ! flux for aerosol calculation
-      fluxi(js:je,1)      = pptice(1:imax)
+      fluxr(js:je,1)      = pptrain(1:imax)/dt
+      fluxr(js:je,2:kl)   = zfluxr(1:imax,1:kl-1)/dt  ! flux for aerosol calculation
+      fluxi(js:je,1)      = pptice(1:imax)/dt
       fluxi(js:je,2:kl)   = zfluxi(1:imax,1:kl-1)
-      fluxs(js:je,1)      = pptsnow(1:imax)*(1.-riz(1:imax,1))
+      fluxs(js:je,1)      = pptsnow(1:imax)*(1.-riz(1:imax,1))/dt
       fluxs(js:je,2:kl)   = zfluxs(1:imax,1:kl-1)*(1.-riz(1:imax,1:kl-1))
-      fluxg(js:je,1)      = pptsnow(1:imax)*riz(1:imax,1)
+      fluxg(js:je,1)      = pptsnow(1:imax)*riz(1:imax,1)/dt
       fluxg(js:je,2:kl)   = zfluxs(1:imax,1:kl-1)*riz(1:imax,1:kl-1)
       fluxm(js:je,1:kl-1) = zfluxm(1:imax,1:kl-1)
       fluxm(js:je,kl)     = 0.
@@ -879,14 +879,14 @@ use vvel_m
 implicit none
 
 integer tile, js, je, iq, k, i
-real dh1_l, dh2_l, dh3_l, dh4_l, dh5_l
+real dh1_l, dh2_l, dh3_l, dh4_l, dh5_l, zs_l
 real, dimension(kl) :: t_l, zg_l, pa_l, rhoa_l, w_l
 real, dimension(kl) :: qv_l, ql_l, qf_l, qr_l, qs_l, qg_l
 logical, dimension(ifull) :: test
 
 !$omp do schedule(static) private(js,je,iq,i,k,t_l,zg_l,pa_l,rhoa_l,w_l) &
 !$omp   private(qv_l,ql_l,qf_l,qr_l,qs_l,qg_l,dh1_l,dh2_l,dh3_l,dh4_l)   &
-!$omp   private(dh5_l)
+!$omp   private(dh5_l,zs_l)
 do tile = 1,ntiles    
   js = (tile-1)*imax + 1
   je = tile*imax    
@@ -930,6 +930,7 @@ do tile = 1,ntiles
       do k = 2,kl
         zg_l(k) = zg_l(k-1) + (bet(k)*t(iq,k)+betm(k)*t(iq,k-1))/grav
       end do  
+      zs_l = zs(iq)/grav
       pa_l(:) = sig(:)*ps(iq) ! total pressure
       rhoa_l(:) = pa_l(:)/(rdry*t_l(:))
       qv_l(:) = qg(iq,:)
@@ -940,7 +941,7 @@ do tile = 1,ntiles
       qg_l(:) = qgrg(iq,:)
       w_l(:) = wvel(iq,:)
    
-      call hailstone_driver( t_l(:), zg_l(:), zs(iq), pa_l(:),     &
+      call hailstone_driver( t_l(:), zg_l(:), zs_l, pa_l(:),       &
                              rhoa_l(:), qv_l(:), qf_l(:), ql_l(:), &    
                              qr_l(:), qs_l(:), qg_l(:), w_l(:),    &
                              wdur(iq), kl,                         &    

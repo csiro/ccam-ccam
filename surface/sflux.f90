@@ -468,7 +468,7 @@ if ( nhstest>=0 ) then                                                          
       !$omp single                                                                               ! land
       call sflux_land                                                                            ! land
       !$omp end single                                                                           ! land
-    case(7)                                                                                      ! land
+    case(6,7)                                                                                    ! land
       call sib4 ! call cable                                                                     ! land 
     end select                                                                                   ! land
 end if                                                                                           ! land
@@ -553,7 +553,7 @@ do tile = 1,ntiles
                  af(is:ie),aft(is:ie),ri(is:ie),vmod(is:ie),bprm,cms,chs,chnsea,    &
                  is,ie)
   else
-    call autoscrn(is,ie)
+    call autoscrn(tile)
   end if
 
   ! ----------------------------------------------------------------------

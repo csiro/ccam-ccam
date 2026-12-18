@@ -135,7 +135,7 @@ if ( localhist ) then
 else
   d4    = 4
   ssize = 3
-  asize = 5
+  asize = 4
 end if
 fsize = ssize - 1 ! size of fixed variables
 
@@ -805,12 +805,12 @@ freqstore(1:ifull,20) = freqstore(1:ifull,20) + real(cloudlo/real(tbave),8)
 freqstore(1:ifull,21) = freqstore(1:ifull,21) + real(taux/real(tbave),8)
 freqstore(1:ifull,22) = freqstore(1:ifull,22) + real(tauy/real(tbave),8)
 
-freqstore(1:ifull,23) = freqstore(1:ifull,23) + real(soutclr/real(nperday),8)
-freqstore(1:ifull,24) = freqstore(1:ifull,24) + real(sgclr/real(nperday),8)
-freqstore(1:ifull,25) = freqstore(1:ifull,25) + real(sgdclr/real(nperday),8)
-freqstore(1:ifull,26) = freqstore(1:ifull,26) + real(rtclr/real(nperday),8)
-freqstore(1:ifull,27) = freqstore(1:ifull,27) + real(rgclr/real(nperday),8)
-freqstore(1:ifull,28) = freqstore(1:ifull,28) + real(rgdclr/real(nperday),8)
+freqstore(1:ifull,23) = freqstore(1:ifull,23) + real(soutclr/real(nper6hr),8)
+freqstore(1:ifull,24) = freqstore(1:ifull,24) + real(sgclr/real(nper6hr),8)
+freqstore(1:ifull,25) = freqstore(1:ifull,25) + real(sgdclr/real(nper6hr),8)
+freqstore(1:ifull,26) = freqstore(1:ifull,26) + real(rtclr/real(nper6hr),8)
+freqstore(1:ifull,27) = freqstore(1:ifull,27) + real(rgclr/real(nper6hr),8)
+freqstore(1:ifull,28) = freqstore(1:ifull,28) + real(rgdclr/real(nper6hr),8)
 if ( abs(iaero)>=2 ) then
   freqstore(1:ifull,29) = freqstore(1:ifull,29) + real(opticaldepth(:,4,1)/real(nperday),8)
 end if
@@ -820,12 +820,12 @@ where ( u10**2 > real(freqstore(1:ifull,30))**2 + real(freqstore(1:ifull,31))**2
   freqstore(1:ifull,31) = real(u10(:)*v(1:ifull,1)/max(0.001,umag),8)
 end where
 freqstore(1:ifull,32) = freqstore(1:ifull,32) + real(anthropogenic_flux/real(tbave),8)
-freqstore(1:ifull,33) = freqstore(1:ifull,33) + real(runoff*(86400./dt/real(tbave)),8)
-freqstore(1:ifull,34) = freqstore(1:ifull,34) + real(runoff_surface*(86400./dt/real(tbave)),8)
-freqstore(1:ifull,35) = freqstore(1:ifull,35) + real(snowmelt/real(tbave),8)
+freqstore(1:ifull,33) = freqstore(1:ifull,33) + real(runoff*(86400./dt/real(nper6hr)),8)
+freqstore(1:ifull,34) = freqstore(1:ifull,34) + real(runoff_surface*(86400./dt/real(nper6hr)),8)
+freqstore(1:ifull,35) = freqstore(1:ifull,35) + real(snowmelt/real(nper6hr),8)
 freqstore(1:ifull,36) = freqstore(1:ifull,36) + real(evspsbl*(86400./dt/real(tbave)),8)
 freqstore(1:ifull,37) = max( freqstore(1:ifull,37), real(updraft_helicity,8) )
-freqstore(1:ifull,38) = max( freqstore(1:ifull,38), real(updraft_helicity,8) )
+freqstore(1:ifull,38) = min( freqstore(1:ifull,38), real(updraft_helicity,8) )
 freqstore(1:ifull,39) = max( freqstore(1:ifull,39), real(dhail1,8) )
 freqstore(1:ifull,40) = max( freqstore(1:ifull,40), real(dhail2,8) )
 freqstore(1:ifull,41) = max( freqstore(1:ifull,41), real(dhail3,8) )
@@ -992,13 +992,13 @@ if ( mod(ktau,tbave)==0 ) then
   if ( cordex_tier1 ) then
     outdata = 0.
     do k = 1,ms
-      outdata = outdata + wbice(:,k)*zse(k)*330.  
+      outdata = outdata + wbice(:,k)*zse(k)*1000.  
     end do
     call histwrt(outdata,"mrfso",fncid,fiarch,local,l6hr)
     !--
     outdata = 0.
     do k = 1,ms
-      outdata = outdata + wbice(:,k)*shallow_zse(k)*330.  
+      outdata = outdata + wbice(:,k)*shallow_zse(k)*1000.  
     end do    
     call histwrt(outdata,"mrfsos",fncid,fiarch,local,.true.)
     !--
@@ -1042,11 +1042,11 @@ if ( mod(ktau,tbave)==0 ) then
     call histwrt(outdata,"cll",fncid,fiarch,local,.true.)
   else if ( cordex_tier2 ) then
     outdata = real(freqstore(:,18))  
-    call histwrt(outdata,"clh",fncid,fiarch,l6hr,.true.)
+    call histwrt(outdata,"clh",fncid,fiarch,local,l6hr)
     outdata = real(freqstore(:,19))
-    call histwrt(outdata,"clm",fncid,fiarch,l6hr,.true.)
+    call histwrt(outdata,"clm",fncid,fiarch,local,l6hr)
     outdata = real(freqstore(:,20))
-    call histwrt(outdata,"cll",fncid,fiarch,l6hr,.true.)
+    call histwrt(outdata,"cll",fncid,fiarch,local,l6hr)
   end if
   if ( cordex_tier1 ) then
     outdata = real(freqstore(:,21))  

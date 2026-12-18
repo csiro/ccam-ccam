@@ -467,7 +467,7 @@ u10(1:imax)    = max(umagn(1:imax)-ustar(1:imax)*integralm10(1:imax)/vkar, 0.)
 return
 end subroutine screencalc
       
-subroutine autoscrn(is,ie)
+subroutine autoscrn(tile)
       
 use arrays_m
 use const_phys
@@ -491,76 +491,78 @@ use work2_m
       
 implicit none
       
-integer, intent(in) :: is, ie
-integer :: tile, iq, k, k850, k950
+integer, intent(in) :: tile
+integer :: is, ie
+integer :: iq, k, k850, k950
 real :: rsig, wspd1, wspd2, u850, u950, x850, x950
 real :: thetav, rhos, wt0, wq0, wtv0, z_on_l, fl,pil, th
-real, dimension(is:ie) :: umag, zminx, smixr
-real, dimension(is:ie) :: ou, ov, atu, atv, iu, iv
-real, dimension(is:ie) :: au, av, es, rho
-real, dimension(is:ie) :: u_qgscrn, u_rhscrn, u_uscrn, u_u10
-real, dimension(is:ie) :: u_ustar, u_tstar, u_qstar, u_thetavstar
-real, dimension(is:ie) :: new_zo, new_zoh, new_zoq, new_tss, new_smixr
+real, dimension(imax) :: umag, zminx, smixr
+real, dimension(imax) :: ou, ov, atu, atv, iu, iv
+real, dimension(imax) :: au, av, es, rho
+real, dimension(imax) :: u_qgscrn, u_rhscrn, u_uscrn, u_u10
+real, dimension(imax) :: u_ustar, u_tstar, u_qstar, u_thetavstar
+real, dimension(imax) :: new_zo, new_zoh, new_zoq, new_tss, new_smixr
 
-tile = ie/imax
+is = (tile-1)*imax + 1
+ie = tile*imax  
 
-zminx(is:ie) = bet(1)*t(is:ie,1)/grav
-zminx(is:ie) = max( zminx(is:ie), 5. )
-iu(is:ie) = 0.
-iv(is:ie) = 0.
-ou(is:ie) = 0.
-ov(is:ie) = 0.
+zminx(:) = bet(1)*t(is:ie,1)/grav
+zminx(:) = max( zminx(:), 5. )
+iu(:) = 0.
+iv(:) = 0.
+ou(:) = 0.
+ov(:) = 0.
 if ( nmlo/=0 ) then
-  call mloexport("u",ou(is:ie),1,0,water_g(tile),depth_g(tile))
-  call mloexport("v",ov(is:ie),1,0,water_g(tile),depth_g(tile))
-  call mloexpice("u",iu(is:ie),0,ice_g(tile),depth_g(tile))
-  call mloexpice("v",iv(is:ie),0,ice_g(tile),depth_g(tile))
-  ou(is:ie) = (1.-fracice(is:ie))*ou(is:ie) + fracice(is:ie)*iu(is:ie)
-  ov(is:ie) = (1.-fracice(is:ie))*ov(is:ie) + fracice(is:ie)*iv(is:ie)
+  call mloexport("u",ou(:),1,0,water_g(tile),depth_g(tile))
+  call mloexport("v",ov(:),1,0,water_g(tile),depth_g(tile))
+  call mloexpice("u",iu(:),0,ice_g(tile),depth_g(tile))
+  call mloexpice("v",iv(:),0,ice_g(tile),depth_g(tile))
+  ou(:) = (1.-fracice(is:ie))*ou(:) + fracice(is:ie)*iu(:)
+  ov(:) = (1.-fracice(is:ie))*ov(:) + fracice(is:ie)*iv(:)
 end if
-au(is:ie)   = u(is:ie,1) - ou(is:ie)
-av(is:ie)   = v(is:ie,1) - ov(is:ie)
-umag(is:ie) = max( sqrt(au(is:ie)*au(is:ie)+av(is:ie)*av(is:ie)), vmodmin )
-es(is:ie) = establ(tss(is:ie))
-qsttg(is:ie) = 0.622*es(is:ie)/(ps(is:ie)-es(is:ie))
-smixr(is:ie) = wetfac(is:ie)*qsttg(is:ie) + (1.-wetfac(is:ie))*min( qsttg(is:ie), qg(is:ie,1) )
+au(:)   = u(is:ie,1) - ou(:)
+av(:)   = v(is:ie,1) - ov(:)
+umag(:) = max( sqrt(au(:)**2+av(:)**2), vmodmin )
+es(:) = establ(tss(is:ie))
+qsttg(:) = 0.622*es(:)/(ps(is:ie)-es(:))
+smixr(:) = wetfac(is:ie)*qsttg(:) + (1.-wetfac(is:ie))*min( qsttg(:), qg(is:ie,1) )
 
-new_zo(is:ie) = zo(is:ie)
-new_zoh(is:ie) = zoh(is:ie)
-new_zoq(is:ie) = zoq(is:ie)
-new_tss(is:ie) = tss(is:ie)
-new_smixr(is:ie) = smixr(is:ie)
+new_zo(:) = zo(is:ie)
+new_zoh(:) = zoh(is:ie)
+new_zoq(:) = zoq(is:ie)
+new_tss(:) = tss(is:ie)
+new_smixr(:) = smixr(:)
 if ( zo_clearing>0. ) then
   where ( land(is:ie) )  
-    new_zo(is:ie)  = min( zo_clearing, new_zo(is:ie) )
-    new_zoh(is:ie) = min( 0.1*zo_clearing, new_zoh(is:ie) )
-    new_zoq(is:ie) = min( 0.1*zo_clearing, new_zoq(is:ie) )
+    new_zo(:)  = min( zo_clearing, new_zo(:) )
+    new_zoh(:) = min( 0.1*zo_clearing, new_zoh(:) )
+    new_zoq(:) = min( 0.1*zo_clearing, new_zoq(:) )
   end where  
 end if
 if ( rescrn==2 ) then
   where ( land(is:ie) )
-    new_zo(is:ie) = max( new_zo(is:ie), zobgin )
-    new_zoh(is:ie) = max( new_zoh(is:ie), zobgin/7.4 )
-    new_zoq(is:ie) = max( new_zoq(is:ie), zobgin/7.4 )
+    new_zo(:) = max( new_zo(:), zobgin )
+    new_zoh(:) = max( new_zoh(:), zobgin/7.4 )
+    new_zoq(:) = max( new_zoq(:), zobgin/7.4 )
   end where
 end if
 
-call screencalc(ie-is+1,qgscrn(is:ie),rhscrn(is:ie),tscrn(is:ie),uscrn(is:ie),u10(is:ie), &
-                ustar(is:ie),tstar(is:ie),qstar(is:ie),thetavstar(is:ie),new_zo(is:ie),   &
-                new_zoh(is:ie),new_zoq(is:ie),new_tss(is:ie),t(is:ie,1),new_smixr(is:ie), &
-                qg(is:ie,1),umag(is:ie),ps(is:ie),zminx(is:ie),sig(1))
+call screencalc(imax,qgscrn(is:ie),rhscrn(is:ie),tscrn(is:ie),uscrn(is:ie),u10(is:ie), &
+                ustar(is:ie),tstar(is:ie),qstar(is:ie),thetavstar(is:ie),new_zo(:),    &
+                new_zoh(:),new_zoq(:),new_tss(:),t(is:ie,1),new_smixr(:),              &
+                qg(is:ie,1),umag(:),ps(is:ie),zminx(:),sig(1))
 
-rho(is:ie) = ps(is:ie)/(rdry*tss(is:ie))
-cduv(is:ie) = ustar(is:ie)**2/max(umag(is:ie),vmodmin)
-taux(is:ie) = rho(is:ie)*cduv(is:ie)*au(is:ie)
-tauy(is:ie) = rho(is:ie)*cduv(is:ie)*av(is:ie)
+rho(:) = ps(is:ie)/(rdry*tss(is:ie))
+cduv(is:ie) = ustar(is:ie)**2/max(umag(:),vmodmin)
+taux(is:ie) = rho(:)*cduv(is:ie)*au(:)
+tauy(is:ie) = rho(:)*cduv(is:ie)*av(:)
 
-atu(is:ie)   = au(is:ie)*uscrn(is:ie)/umag(is:ie) + ou(is:ie)
-atv(is:ie)   = av(is:ie)*uscrn(is:ie)/umag(is:ie) + ov(is:ie)
-uscrn(is:ie) = sqrt(atu(is:ie)*atu(is:ie)+atv(is:ie)*atv(is:ie))
-atu(is:ie)   = au(is:ie)*u10(is:ie)/umag(is:ie) + ou(is:ie)
-atv(is:ie)   = av(is:ie)*u10(is:ie)/umag(is:ie) + ov(is:ie)      
-u10(is:ie)   = sqrt(atu(is:ie)*atu(is:ie)+atv(is:ie)*atv(is:ie))
+atu(:)   = au(:)*uscrn(is:ie)/umag(:) + ou(:)
+atv(:)   = av(:)*uscrn(is:ie)/umag(:) + ov(:)
+uscrn(is:ie) = sqrt(atu(:)**2+atv(:)**2)
+atu(:)   = au(:)*u10(is:ie)/umag(:) + ou(:)
+atv(:)   = av(:)*u10(is:ie)/umag(:) + ov(:)
+u10(is:ie)   = sqrt(atu(:)**2+atv(:)**2)
 
 
 ! Calculate wind gusts
@@ -688,22 +690,22 @@ end select
 
 
 ! urban tile
-new_zo(is:ie) = zo(is:ie)
-new_zoh(is:ie) = zoh(is:ie)
-new_zoq(is:ie) = zoq(is:ie)
-new_tss(is:ie) = tss(is:ie)
-new_smixr(is:ie) = smixr(is:ie)
+new_zo(:) = zo(is:ie)
+new_zoh(:) = zoh(is:ie)
+new_zoq(:) = zoq(is:ie)
+new_tss(:) = tss(is:ie)
+new_smixr(:) = smixr(:)
 where ( sigmu(is:ie)>0. )
-  new_tss(is:ie)   = urban_ts(is:ie)
-  new_smixr(is:ie) = urban_wetfac(is:ie)*qsttg(is:ie) + (1.-urban_wetfac(is:ie))*min( qsttg(is:ie), qg(is:ie,1) )
-  new_zo(is:ie)  = urban_zom(is:ie)
-  new_zoh(is:ie) = urban_zoh(is:ie)
-  new_zoq(is:ie) = urban_zoq(is:ie)
+  new_tss(:)   = urban_ts(is:ie)
+  new_smixr(:) = urban_wetfac(is:ie)*qsttg(:) + (1.-urban_wetfac(is:ie))*min( qsttg(:), qg(is:ie,1) )
+  new_zo(:)  = urban_zom(is:ie)
+  new_zoh(:) = urban_zoh(is:ie)
+  new_zoq(:) = urban_zoq(is:ie)
 end where
-call screencalc(ie-is+1,u_qgscrn(is:ie),u_rhscrn(is:ie),urban_tas(is:ie),u_uscrn(is:ie),u_u10(is:ie),   &
-                u_ustar(is:ie),u_tstar(is:ie),u_qstar(is:ie),u_thetavstar(is:ie),new_zo(is:ie),         &
-                new_zoh(is:ie),new_zoq(is:ie),new_tss(is:ie),t(is:ie,1),new_smixr(is:ie),               &
-                qg(is:ie,1),umag(is:ie),ps(is:ie),zminx(is:ie),sig(1))
+call screencalc(imax,u_qgscrn(:),u_rhscrn(:),urban_tas(is:ie),u_uscrn(:),u_u10(:),   &
+                u_ustar(:),u_tstar(:),u_qstar(:),u_thetavstar(:),new_zo(:),          &
+                new_zoh(:),new_zoq(:),new_tss(:),t(is:ie,1),new_smixr(:),            &
+                qg(is:ie,1),umag(:),ps(is:ie),zminx(:),sig(1))
 
 return
 end subroutine autoscrn
