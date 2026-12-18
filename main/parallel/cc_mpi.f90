@@ -229,7 +229,7 @@ contains
       logical(kind=4) :: ltrue
 
       
-      if ( maxcolour<1 .and. maxcolour>3 ) then
+      if ( maxcolour<1 .or. maxcolour>3 ) then
          write(6,*) "ERROR: Invalid choice for maxcolour"
          call ccmpi_abort(-1)
       end if
@@ -396,7 +396,7 @@ contains
         allocate( sextra(dproc)%a(nagg*bnds(iproc)%len) )
       end do
       ! store invalid points in dproc=0
-      allocate( dbuf(0)%a(4,1) )
+      allocate( dbuf(0)%a(1,4) )
       allocate( dbuf(0)%b(1) )
       allocate( dindex(0)%a(1,2) )
 

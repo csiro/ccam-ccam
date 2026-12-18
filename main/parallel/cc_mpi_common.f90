@@ -365,7 +365,7 @@ contains
       tg = iqg - 1
       ng = tg/(mil_g**2)
       tg = tg - ng*mil_g**2
-      jg = tg/il_g
+      jg = tg/mil_g
       tg = tg - jg*mil_g
       ig = tg + 1
       ig = ig + 1

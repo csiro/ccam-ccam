@@ -1849,7 +1849,7 @@ if (myid==0.or.local) then
       do k = 1,3
         write(lname,'("Snow mass tile ",I1.1," lev ",I1.1)') n,k
         write(vname,'("t",I1.1,"_smass",I1.1)') n,k 
-        call attrib(idnc,jdim,jsize,vname,lname,'K',0.,650.,any_m,point_m,land_m,double_m)
+        call attrib(idnc,jdim,jsize,vname,lname,'kg',0.,650.,any_m,point_m,land_m,double_m)
       end do
       do k = 1,3
         write(lname,'("Snow density tile ",I1.1," lev ",I1.1)') n,k
