@@ -82,7 +82,7 @@ endif
 PPFLAG90 = -x f95-cpp-input
 PPFLAG77 = -x f77-cpp-input
 PPFLAG90F =
-REAL8FLAG = -fdefault-real-8
+REAL8FLAG = -fdefault-real-8 -default-double-8
 INT8FLAG = -fdefault-int-8
 DEBUGFLAG = -g -Wall -Wextra -fbounds-check
 endif
