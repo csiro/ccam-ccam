@@ -800,26 +800,6 @@ contains
                   procmode = procmode - 1 ! can be different on different nodes
                end do  
             end if
-            if ( procmode <= 0 ) then
-               if ( mod(node_nproc,procmode)/=0 .or. mod(procmode,node_nx)/=0 ) then
-                  write(6,*) "ERROR: Could not decompose procmode"
-                  write(6,*) "procmode==0"
-                  call ccmpi_abort(-1)
-               end if
-            end if
-            if ( procmode >= node_nx ) then
-               if ( mod(node_nproc,procmode)/=0 .or. mod(procmode,node_nx)/=0 ) then
-                  write(6,*) "ERROR: Could not decompose procmode"
-                  write(6,*) "procmode is not a multiple of node_nx"
-                  call ccmpi_abort(-1)
-               end if
-            else
-               if ( mod(node_nproc,procmode)/=0 .or. mod(node_nx,procmode)/=0 ) then
-                  write(6,*) "ERROR: Could not decompose procmode"
-                  write(6,*) "procmode is not a factor of node_nx"
-                  call ccmpi_abort(-1)
-               end if
-            end if
             if ( myid == 0 ) then
                write(6,*) "Configure procformat output with procmode=",procmode
             end if
