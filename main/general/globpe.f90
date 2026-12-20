@@ -2120,7 +2120,7 @@ aero_check = .true.
 turb_check = .true.
 #else
 select case(mode)
-  case("gdrag")
+  case("gwdrag")
     t_check = .false.
     uv_check = .true.
     qv_check = .false.
@@ -2180,7 +2180,7 @@ select case(mode)
     tss_check = .false.
     aero_check = .false.
     turb_check = .false. 
-  case("aerosol")
+  case("aerosols")
     t_check = .false.
     uv_check = .false.
     qv_check = .false.
