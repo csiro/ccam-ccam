@@ -19,10 +19,6 @@
 
 !------------------------------------------------------------------------------
 
-! options:
-
-! Plan to depreciate fortran interface in preference to -Dncclib
-    
 ! C interface
 module netcdf_m
 

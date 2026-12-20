@@ -149,6 +149,7 @@ real, dimension(ufull) :: d_roomstor
 real, dimension(ufull) :: d_surfwater, d_soilwater, d_leafwater, d_snow, d_den, d_snowalpha
 real, dimension(ufull) :: fp_coeffbldheight
 real, dimension(ufull,1:4)  :: iskintemp          ! interim internal skin temperature
+real, dimension(ufull,nl) :: volcp_tmp
 real(kind=8), dimension(ufull,0:nl) :: inodetemp  ! interim tridiagonal solution
 type(facetparams), intent(in) :: fp_intm, fp_road, fp_roof, fp_slab, fp_wall
 type(hydrodata), intent(inout) :: rdhyd, rfhyd
@@ -443,8 +444,11 @@ if ( progcalc==0 ) then
   ggint_impl = 0.  ! zero_flux boundary condition
   ggint_road = 0.  ! zero_flux boundary condition
   ggext_impl = (1.-d_rdsndelta)*aircp*a_rho*acond_road ! later update fg_road with final road skin T
+  do k = 1,nl
+    volcp_tmp(:,k) = fp_road%volcp(:,k) / ( 1. - cnveg%sigma ) 
+  end do  
   call solvetridiag(ggext_road,ggint_road,zero_flux,ggext_impl,ggint_impl,road%nodetemp,   &
-                    road%nodetemp,fp_road%depth,fp_road%volcp,fp_road%lambda,ddt,ufull)
+                    road%nodetemp,fp_road%depth,volcp_tmp,fp_road%lambda,ddt,ufull)
 
   ! calculate internal facet conduction
   if ( intairtmeth==0 ) then
@@ -847,6 +851,7 @@ use uclem_types
 implicit none
 
 integer, intent(in) :: ufull
+integer k
 real, intent(in) :: ddt
 real, dimension(ufull), intent(in) :: sg_roof,rg_roof,fg_roof,sg_walle,rg_walle,fg_walle
 real, dimension(ufull), intent(in) :: sg_road,rg_road,fg_road,sg_wallw,rg_wallw,fg_wallw
@@ -856,6 +861,7 @@ real, dimension(ufull), intent(in) :: a_sg,a_rg,u_ts,u_fg,u_eg,u_alb,u_melt
 real, dimension(ufull), intent(in) :: ggint_roof,ggint_road,ggint_walle,ggint_wallw
 real, dimension(ufull), intent(in) :: ggext_intm,ggint_slab,ggint_intm,d_intgains_bld
 real, dimension(ufull), intent(in) :: int_infilflux,d_ac_inside
+real, dimension(ufull,nl) :: volcp_tmp
 real(kind=8), dimension(ufull) :: d_roofflux,d_walleflux,d_wallwflux,d_roadflux,d_slabflux,d_intmflux,d_roomflux 
 real(kind=8), dimension(ufull) :: d_roofstor,d_wallestor,d_wallwstor,d_roadstor,d_slabstor,d_intmstor,d_roomstor
 real(kind=8), dimension(ufull) :: d_faceterr
@@ -887,7 +893,10 @@ room%storage(:,1) = real(fp%bldheight(:),8)*real(aircp,8)*room%nodetemp(:,1)
 ! interface conduction
 roof%storage(:,:)  = 0.5_8*real(fp_roof%depth(:,:),8)*real(fp_roof%volcp(:,:),8)                        & 
                         *(roof%nodetemp(:,0:nl-1)+roof%nodetemp(:,1:nl))
-road%storage(:,:)  = 0.5_8*real(fp_road%depth(:,:),8)*real(fp_road%volcp(:,:),8)                        & 
+do k = 1,nl
+  volcp_tmp(:,k) = fp_road%volcp(:,k) / ( 1. - cnveg%sigma )
+end do
+road%storage(:,:)  = 0.5_8*real(fp_road%depth(:,:),8)*real(volcp_tmp,8)                        & 
                         *(road%nodetemp(:,0:nl-1)+road%nodetemp(:,1:nl))
 walle%storage(:,:) = 0.5_8*real(fp_wall%depth(:,:),8)*real(fp_wall%volcp(:,:),8)                        & 
                         *(walle%nodetemp(:,0:nl-1)+walle%nodetemp(:,1:nl))

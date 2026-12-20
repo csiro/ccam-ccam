@@ -82,7 +82,7 @@ ztv=exp(vkar/sqrt(chn10))/10.  ! proper inverse of ztsea
 zscronzt=zscr*ztv
 chnscr=(vkar/log(zscronzt))**2
 
-if(diag.or.ntest>0.and.ntiles==1)then
+if(ntest>0.and.ntiles==1)then
   call maxmin(qg,'qg',ktau,1.e3,kl)
   call maxmin(qfg,'qf',ktau,1.e3,kl)
   call maxmin(qlg,'ql',ktau,1.e3,kl)
@@ -590,6 +590,10 @@ select case(ugs_meth)
     wsgs(is:ie) = wgcoeff*2.185*0.4/log(10./0.03)*u10(is:ie) + u10(is:ie)  
   case(4) ! ECMWF IFS DOCUMENTATION � Cy33r1
     ! https://www.ecmwf.int/sites/default/files/elibrary/2009/9227-part-iv-physical-processes.pdf
+    k950 = kl
+    x950 = 1.
+    k850 = kl
+    x850 = 1.      
     do k = 1,kl-1
       if ( sig(k)>=0.95 .and. sig(k+1)<=0.95 ) then
         k950 = k
@@ -626,7 +630,11 @@ select case(ugs_meth)
     end do  
   case(10) 
     ! Schreur et al (2008) "Theory of a TKE based parameterisation of wind gusts" HIRLAM newsletter 54.
-    ! + convective wind gust  
+    ! + convective wind gust 
+    k950 = kl
+    x950 = 1.
+    k850 = kl
+    x850 = 1.      
     do k = 1,kl-1
       if ( sig(k)>=0.95 .and. sig(k+1)<=0.95 ) then
         k950 = k
@@ -654,6 +662,10 @@ select case(ugs_meth)
       write(6,*) "ERROR: ugs_meth=11 requires nvmix=6 or nvmix=9"
       stop -1
     end if
+    k950 = kl
+    x950 = 1.
+    k850 = kl
+    x850 = 1.
     do k = 1,kl-1
       if ( sig(k)>=0.95 .and. sig(k+1)<=0.95 ) then
         k950 = k
@@ -997,7 +1009,7 @@ do tile = 1,ntiles
     ! calculate pressure of LCL
     plcl(i) = srcp*((tlclK/srctK)**(rdry/cp))
     ! calculate equivilent potential temperature
-    srcthetaeK(i) = srctK*(1.e5/srcp)**(rdry/cp)*exp(hl*srcqs/(cp*tlclK))
+    srcthetaeK(i) = srctK*(1.e5/srcp)**(rdry/cp)*exp(hl*srcq(i)/(cp*tlclK))
     !srcthetaeK(i) = (srctK*(1.e5/srcp)**((rdry/cp)*(1.-((.28E-3)*srcq(i)*1000.))))* &
     !            exp((((3.376/tlclK)-.00254))*(srcq(i)*1000.*(1.+(.81E-3)*srcq(i)*1000.)))
   

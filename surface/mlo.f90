@@ -58,7 +58,7 @@ public mloeval_work, mlo_calc_k, vgrid, calcdensity, calcmelt, mlocheck
 public mlonewice_work, mlo_uvw
 
 public wlev,zomode,wrtemp,wrtrho,mxd,mindep,minwater,zoseaice,factchseaice,otaumode,mlosigma
-public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta,mlo_limitsal
+public oclosure,pdl,pdu,usepice,minicemass,cdbot,cp0,ominl,omaxl,mlo_adjeta
 public kemaxdt,mlo_step,mlo_uvcoupl,fluxwgt,delwater
 public alphavis_seaice, alphanir_seaice
 public alphavis_seasnw, alphanir_seasnw
@@ -185,7 +185,6 @@ integer, save :: mlosigma     = 6         ! vertical levels (4=zstar-cubic, 5=zs
 integer, save :: oclosure     = 0         ! 0=kpp, 1=k-eps
 integer, save :: usepice      = 0         ! include ice in surface pressure (0=without ice, 1=with ice)
 integer, save :: mlo_adjeta   = 1         ! allow adjustment to surface outside dynamics (0=off, 1=all)
-integer, save :: mlo_limitsal = 0         ! limit salinity to maxsal when loading data ( 0=off, 1=limit )
 integer, save :: mlo_step     = 0         ! ocean floor (0=full-step, 1=pseduo partial-step, 2=partial-step)
 integer, save :: mlo_uvcoupl  = 1         ! wind coupling (0=off, 1=on)
 real, save :: pdu    = 2.7                ! zoom factor near the surface for mlosigma==gotm
@@ -424,11 +423,6 @@ do ii = 1,wlev
     turb%eps(:,ii) = omineps
   end where
 end do
-
-! impose limits for rounding errors
-if ( mlo_limitsal==1 ) then
-  water%sal = min( water%sal, maxsal )
-end if  
 
 ! adjust levels for free surface
 where ( depth%dz(:,1)>1.e-4 )

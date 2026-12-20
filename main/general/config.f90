@@ -100,9 +100,9 @@ integer cable_climate                ! depreciated namelist options
 integer surf_windfarm, adv_precip    ! depreciated namelist options
 integer lin_aerosolmode              ! depreciated namelist options
 integer ateb_soilunder               ! depreciated namelist options
-integer mprecond                     ! depreciated namelist options
+integer mprecond, chunk_time         ! depreciated namelist options
+integer mlo_limitsal, estab_bug_fix  ! depreciated namelist options
 integer cable_runoff, cable_soilevap
-integer estab_bug_fix
 real, dimension(:,:), allocatable, save :: dums
 real, dimension(:), allocatable, save :: gosig_in
 real, dimension(8) :: temparray
@@ -144,14 +144,14 @@ namelist/cardin/comment,dt,ntau,nwt,nhorps,nperavg,ia,ib,         &
     mfix_tr,mfix_aero,kbotmlo,ktopmlo,mloalpha,nud_ouv,nud_sfh,   &
     rescrn,helmmeth,nmlo,ol,knh,kblock,nud_aero,                  &
     nud_period,mfix_t,zo_clearing,intsch_mode,qg_fix,             &
-    always_mspeca,ntvd,tbave10,maxuv,maxcolour,estab_bug_fix,     &
+    always_mspeca,ntvd,tbave10,maxuv,maxcolour,                   &
     procmode,compression,hp_output,pil_single,process_rate_mode,  & ! file io
     chunk_time,                                                   &
     maxtilesize,async_length,nagg,                                & ! MPI, OMP & ACC
     ensemble_mode,ensemble_period,ensemble_rsfactor,              & ! ensemble
     ch_dust,helim,fc2,sigbot_gwd,alphaj,nmr,qgmin,mstn,           & ! backwards compatible
     npa,npb,cgmap_offset,cgmap_scale,procformat,fnproc_bcast_max, & ! depreciated
-    nriver,unlimitedhist,adv_precip                                 ! depreciated
+    nriver,unlimitedhist,adv_precip,estab_bug_fix                   ! depreciated
 ! radiation and aerosol namelist
 namelist/skyin/mins_rad,sw_resolution,sw_diff_streams,            & ! radiation
     liqradmethod,iceradmethod,so4radmethod,carbonradmethod,       &
@@ -1487,7 +1487,7 @@ use stime_m                                ! File date data
 implicit none
 
 integer i
-integer, dimension(122) :: dumi
+integer, dimension(121) :: dumi
 real, dimension(34) :: dumr
     
 dumr(:) = 0.
@@ -1648,7 +1648,6 @@ if ( myid==0 ) then
   if ( localhist ) dumi(119) = 1
   dumi(120) = maxcolour
   dumi(121) = process_rate_mode
-  dumi(122) = chunk_time
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -1807,7 +1806,6 @@ pil_single        = dumi(118)
 localhist         = dumi(119)==1
 maxcolour         = dumi(120)
 process_rate_mode = dumi(121)
-chunk_time        = dumi(122)
 if ( nstn>0 ) then
   if ( nstn>47 ) then
     write(6,*) "ERROR: nstn must be less than or equal to 47"
@@ -2426,7 +2424,7 @@ use river                                  ! River routing
 
 implicit none
 
-integer, dimension(33) :: dumi
+integer, dimension(32) :: dumi
 real, dimension(24) :: dumr    
 
 dumr = 0.
@@ -2488,7 +2486,6 @@ if ( myid==0 ) then
   dumi(30) = mloiceadv
   dumi(31) = wt_transport  
   dumi(32) = freshwaterlake_fix
-  dumi(33) = mlo_limitsal
 end if
 call ccmpi_bcast(dumr,0,comm_world)
 call ccmpi_bcast(dumi,0,comm_world)
@@ -2548,7 +2545,6 @@ nxtrrho            = dumi(29)
 mloiceadv          = dumi(30)
 wt_transport       = dumi(31)
 freshwaterlake_fix = dumi(32)
-mlo_limitsal       = dumi(33)
 
 return
 end subroutine broadcast_mlonml

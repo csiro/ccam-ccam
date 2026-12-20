@@ -468,7 +468,7 @@ implicit none
 integer, intent(in) :: n
 integer iqq
 if (npane_g(n)>=100) then
-  iqq=iwn_g(ie_g(il_g+n*il_g*il_g))
+  iqq=ien_g(ie_g(il_g+n*il_g*il_g))
 else
   iqq=ise_g(ie_g(il_g+n*il_g*il_g))
 end if

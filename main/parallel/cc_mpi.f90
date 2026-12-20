@@ -788,18 +788,10 @@ contains
          else
             ! user specified procmode>0 
             procmode = max(procmode, 1)
-            if ( procmode >= node_nx ) then
-               ! optimise procmode as a factor of node_nproc and for the minimum chunksize of node_nx in infile.f90
-               do while ( mod(node_nproc,procmode)/=0 .and. mod(procmode,node_nx)/=0 .and. procmode>=node_nx )
-                  procmode = procmode - 1 ! can be different on different nodes
-               end do  
-            end if    
-            if ( procmode < node_nx ) then
-               ! optimise procmode as a factor for node_nproc
-               do while ( mod(node_nproc,procmode)/=0 .and. mod(node_nx,procmode)/=0 .and. procmode>0 )
-                  procmode = procmode - 1 ! can be different on different nodes
-               end do  
-            end if
+            ! optimise procmode as a factor of node_nproc
+            do while ( mod(node_nproc,procmode)/=0 )
+               procmode = procmode - 1 ! procmode can be different on different nodes
+            end do  
             if ( myid == 0 ) then
                write(6,*) "Configure procformat output with procmode=",procmode
             end if

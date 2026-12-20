@@ -1062,8 +1062,7 @@ do ii = 1,nl
   fp_road%lambda(:,ii) = croadlambda(itmp,ii)
   fp_roof%volcp(:,ii) = croofcp(itmp,ii)
   fp_wall%volcp(:,ii) = cwallcp(itmp,ii)
-  ! storage under road and canveg
-  fp_road%volcp(:,ii) = croadcp(itmp,ii)/(1.-cnveg%sigma)
+  fp_road%volcp(:,ii) = croadcp(itmp,ii)
 end do
 cnveg%zo = czovegc(itmp)
 cnveg%lai = cvegrlaic(itmp)
