@@ -821,7 +821,7 @@ real, parameter :: pinc = 500. ! Pressure increment (Pa) - smaller is more accur
 real, parameter :: lv1 = 2501000. + (4190.-cpv)*273.15
 real, parameter :: lv2 = 4190. - cpv
 real, parameter :: ls1 = 2836017. + (2118.636-cpv)*273.15
-real, parameter :: ls2 = 2188.636 - cpv
+real, parameter :: ls2 = 2118.636 - cpv
 logical, dimension(imax) :: wflag
 logical not_converged
 logical found
