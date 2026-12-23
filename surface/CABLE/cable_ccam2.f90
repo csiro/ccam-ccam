@@ -1283,6 +1283,10 @@ end subroutine vcmax_feedback
 ! POP subroutines
 subroutine casa_pop_firstcall(lalloc,casabiome,casaflux,casamet,casapool,phen,pop,soil,veg)
 
+use cc_mpi, only : myid
+
+implicit none
+
 integer, intent(in) :: lalloc
 type(casa_biome), intent(inout) :: casabiome
 type(casa_flux), intent(inout) :: casaflux
@@ -1296,7 +1300,6 @@ type(veg_parameter_type), intent(inout) :: veg
 call casa_allocation(veg,soil,casabiome,casaflux,casapool,casamet,phen,lalloc)
 
 if ( POP%np>0 ) then
-
   where ( pop%pop_grid(:)%cmass_sum_old>0.001_8 .and. pop%pop_grid(:)%cmass_sum>0.001_8 )
     casaflux%frac_sapwood(POP%Iwood) = real( POP%pop_grid(:)%csapwood_sum/ POP%pop_grid(:)%cmass_sum, 8)
     casaflux%sapwood_area(POP%Iwood) = real( max(POP%pop_grid(:)%sapwood_area/10000._dp, 1.e-6_dp), 8)

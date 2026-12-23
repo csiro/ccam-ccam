@@ -1223,9 +1223,9 @@ contains
          cc = n + pnoff(ip) - 1
          if ( cc>=0 .and. cc<=pnpan-1 ) then
             cb = pjoff(ip,n)
-            if ( j>=cb .and. j<=cb+pjpan ) then
+            if ( j>cb .and. j<=cb+pjpan ) then
                ca = pioff(ip,n)
-               if ( i>=ca .and. i<=ca+pipan ) then
+               if ( i>ca .and. i<=ca+pipan ) then
                   proc_out = ip 
                   exit
                end if

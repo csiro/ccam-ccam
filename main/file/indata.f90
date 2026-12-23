@@ -2338,7 +2338,7 @@ if(nstn>0)then
             dist=distnew
           endif
         end if
-        if ( jsav >= 1 ) then
+        if ( jsav > 1 ) then
           distnew = deli**2 +(delj-1)**2 
           if(land(iq-ipan).and.distnew<dist)then
             jj=jsav-1
@@ -2399,27 +2399,35 @@ if ( mbd/=0 .or. nbd/=0 .or. (mbd_mlo/=0.and.namip==0) .or. ensemble_mode>0 ) th
   ! is no need to broadcast metadata (see infile.f90).
   if ( myid==0 .or. pfall ) then
     call ccnf_get_attg(ncid,'driving_model_id',driving_model_id,ierr=ierr)
-    if ( ierr==0 .and. myid==0 ) then
-      write(6,*) "-> driving_model_id             : ",trim(driving_model_id)  
+    if ( ierr==0 ) then
+      if ( myid == 0 ) then  
+        write(6,*) "-> driving_model_id             : ",trim(driving_model_id)  
+      end if  
     else     
       driving_model_id = ' '
     end if  
     call ccnf_get_attg(ncid,'driving_institution_id',driving_institution_id,ierr=ierr)
-    if ( ierr==0 .and. myid==0 ) then
-      write(6,*) "-> driving_institution_id       : ",trim(driving_institution_id)  
+    if ( ierr==0 ) then
+      if ( myid == 0 ) then    
+        write(6,*) "-> driving_institution_id       : ",trim(driving_institution_id)  
+      end if  
     else     
       driving_institution_id = ' '
     end if  
     call ccnf_get_attg(ncid,'driving_model_ensemble_number',driving_model_ensemble_number,ierr=ierr)
-    if ( ierr==0 .and. myid==0 ) then
-      write(6,*) "-> driving_model_ensemble_number: ",trim(driving_model_ensemble_number)
+    if ( ierr==0 ) then
+      if ( myid == 0 ) then    
+        write(6,*) "-> driving_model_ensemble_number: ",trim(driving_model_ensemble_number)
+      end if  
     else    
       driving_model_ensemble_number = ' '
     end if  
     call ccnf_get_attg(ncid,'driving_experiment_name',driving_experiment_name,ierr=ierr)
-    if ( ierr==0 .and. myid==0 ) then
-      ! MJT notes - this should be checked against GHG forcing data  
-      write(6,*) "-> driving_experiment_name      : ",trim(driving_experiment_name)
+    if ( ierr==0 ) then
+      if ( myid == 0 ) then    
+        ! MJT notes - this should be checked against GHG forcing data  
+        write(6,*) "-> driving_experiment_name      : ",trim(driving_experiment_name)
+      end if  
     else
       driving_experiment_name = ' '
     end if  
@@ -2571,7 +2579,6 @@ else if ( nsib==5 ) then
     else
       write(6,*) "Cannot open vegfile as a netcdf file ",vegfile
       write(6,*) "Assuming ASCII file format"
-      allocate( global2d(ifull_g,7), local2d(ifull,7) )
       write(6,*) "Reading albedo data"
       call surfread(global2d(:,1),'albvis',filename=albfile)
       call surfread(global2d(:,2),'albnir',filename=albnirfile)

@@ -157,6 +157,7 @@ do while ( iday>mdays_a(imo) )
     imo = 1
     iyr = iyr + 1
     if ( leap==1 ) then
+      mdays_a(2) = 28
       if ( mod(iyr,4)==0 ) mdays_a(2) = 29
       if ( mod(iyr,100)==0 ) mdays_a(2) = 28
       if ( mod(iyr,400)==0 ) mdays_a(2) = 29

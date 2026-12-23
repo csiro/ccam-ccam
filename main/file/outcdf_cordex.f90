@@ -1091,7 +1091,7 @@ if ( mod(ktau,tbave)==0 ) then
       call histwrt(outdata,"prw",fncid,fiarch,local,.true.)
       outdata = 0.
       do k = 1,kl
-        outdata = outdata - dsig(k)*qlg(1:ifull,k) ! sign of outdata defined so always positive  
+      outdata = outdata - dsig(k)*(qlg(1:ifull,k)+qfg(1:ifull,k)) ! sign of outdata defined so always positive  
       end do    
       outdata = outdata*ps(1:ifull)/grav
       call histwrt(outdata,"clwvi",fncid,fiarch,local,.true.)

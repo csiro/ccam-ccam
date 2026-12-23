@@ -626,7 +626,7 @@ if ( amip_mode==1 ) then
   npos(3) = 1    
   spos(1:2) = 1
   spos(3) = max( iarchx - 2, 1 )   
-  if ( namip>=11 .or. namip<=15 ) then
+  if ( namip>=11 .and. namip<=15 ) then
     if ( spos(3)>iarchx-2 .and. myid==0 ) then
       write(6,*) "Warning: Using current SSTs for previous month(s)"
     end if
@@ -690,7 +690,7 @@ if ( amip_mode==1 ) then
     end if
     write(6,*) "Reading Sea Ice data from amipsst file"
     spos(3)=max( iarchx - 2, 1 )
-    if ( namip>=11 .or. namip<=15 ) then
+    if ( namip>=11 .and. namip<=15 ) then
       if ( spos(3)>iarchx-2 .and. myid==0 ) then
         write(6,*) "Warning: Using current sea-ice for previous month(s)" 
       end if
@@ -755,7 +755,7 @@ if ( amip_mode==1 ) then
     end if
     write(6,*) "Reading Salinity data from amipsst file"
     spos(3)=max( iarchx - 2, 1 )
-    if ( namip>=11 .or. namip<=15 ) then
+    if ( namip>=11 .and. namip<=15 ) then
       if ( spos(3)>iarchx-2 .and. myid==0 ) then
         write(6,*) "Warning: Using current salinity for previous month(s)"
       end if
