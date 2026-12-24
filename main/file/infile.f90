@@ -1600,17 +1600,17 @@ if ( localhist .and. ndim>3 ) then
   ! MJT notes - PR identified (/il, jl, kl, vnode_nproc, min(10, tlen)/) as optimal.
   lil = int(il,kind=4)
   ljl = int(jl,kind=4)
-  ier = nf90_inquire_dimension(lcdfid,ldim(ndim),len=tlen)
-  ltlen = min( 12, tlen )
+  !ier = nf90_inquire_dimension(lcdfid,ldim(ndim),len=tlen)
+  !ltlen = min( 24, tlen )
   select case(ndim)
     case(6)
       ier = nf90_inquire_dimension(lcdfid,ldim(3),len=ldlen)
-      chunks = (/ lil, ljl, ldlen, 1_4, 1_4, ltlen /)
+      chunks = (/ lil, ljl, ldlen, 1_4, 1_4, 1_4 /)
     case(5)
       ier = nf90_inquire_dimension(lcdfid,ldim(3),len=ldlen)
-      chunks = (/ lil, ljl, ldlen, 1_4, ltlen /)
+      chunks = (/ lil, ljl, ldlen, 1_4, 1_4 /)
     case(4)
-      chunks = (/ lil, ljl, 1_4, ltlen /)
+      chunks = (/ lil, ljl, 1_4, 1_4 /)
     case default
       write(6,*) "ERROR: Invalid ndim in attrib ",ndim
       call ccmpi_abort(-1)
