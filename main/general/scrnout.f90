@@ -723,7 +723,7 @@ return
 end subroutine autoscrn
     
 ! This version provides a local update for use with physical parameterisations    
-subroutine update_u10m(is,ie,u10m)
+subroutine update_u10m(tile,u10m)
       
 use arrays_m, only : t, u, v, qg, ps
 use const_phys, only : grav
@@ -738,50 +738,51 @@ use work2_m, only : zo, zoh, zoq, wetfac
       
 implicit none
       
-integer, intent(in) :: is, ie
-integer :: tile
+integer, intent(in) :: tile
+integer :: is, ie
 real, dimension(imax), intent(out) :: u10m
-real, dimension(is:ie) :: umag, zminx, smixr
-real, dimension(is:ie) :: ou, ov, atu, atv, iu, iv
-real, dimension(is:ie) :: au, av, es, rho
-real, dimension(is:ie) :: cduv, qsttg, qgscrn, tscrn
-real, dimension(is:ie) :: rhscrn, uscrn, u10, u10gs_var
-real, dimension(is:ie) :: ustar, tstar, qstar, thetavstar
+real, dimension(imax) :: umag, zminx, smixr
+real, dimension(imax) :: ou, ov, atu, atv, iu, iv
+real, dimension(imax) :: au, av, es, rho
+real, dimension(imax) :: cduv, qsttg, qgscrn, tscrn
+real, dimension(imax) :: rhscrn, uscrn, u10, u10gs_var
+real, dimension(imax) :: ustar, tstar, qstar, thetavstar
     
-tile = ie/imax
+is = (tile-1)*imax + 1
+ie = tile*imax  
 
-zminx(is:ie) = bet(1)*t(is:ie,1)/grav
-zminx(is:ie) = max( zminx(is:ie), 5. )
+zminx(:) = bet(1)*t(is:ie,1)/grav
+zminx(:) = max( zminx(:), 5. )
 if ( nmlo/=0 ) then
-  iu(is:ie) = 0.
-  iv(is:ie) = 0.
-  ou(is:ie) = 0.
-  ov(is:ie) = 0.
-  call mloexport("u",ou(is:ie),1,0,water_g(tile),depth_g(tile))
-  call mloexport("v",ov(is:ie),1,0,water_g(tile),depth_g(tile))
-  call mloexpice("u",iu(is:ie),0,ice_g(tile),depth_g(tile))
-  call mloexpice("v",iv(is:ie),0,ice_g(tile),depth_g(tile))
-  ou(is:ie) = (1.-fracice(is:ie))*ou(is:ie) + fracice(is:ie)*iu(is:ie)
-  ov(is:ie) = (1.-fracice(is:ie))*ov(is:ie) + fracice(is:ie)*iv(is:ie)
+  iu(:) = 0.
+  iv(:) = 0.
+  ou(:) = 0.
+  ov(:) = 0.
+  call mloexport("u",ou(:),1,0,water_g(tile),depth_g(tile))
+  call mloexport("v",ov(:),1,0,water_g(tile),depth_g(tile))
+  call mloexpice("u",iu(:),0,ice_g(tile),depth_g(tile))
+  call mloexpice("v",iv(:),0,ice_g(tile),depth_g(tile))
+  ou(:) = (1.-fracice(is:ie))*ou(:) + fracice(is:ie)*iu(:)
+  ov(:) = (1.-fracice(is:ie))*ov(:) + fracice(is:ie)*iv(:)
 else
-  ou(is:ie) = 0.
-  ov(is:ie) = 0.
+  ou(:) = 0.
+  ov(:) = 0.
 end if
-au(is:ie)   = u(is:ie,1) - ou(is:ie)
-av(is:ie)   = v(is:ie,1) - ov(is:ie)
-umag(is:ie) = max( sqrt(au(is:ie)*au(is:ie)+av(is:ie)*av(is:ie)), vmodmin )
-es(is:ie) = establ(tss(is:ie))
-qsttg(is:ie)  = 0.622*es(is:ie)/(ps(is:ie)-es(is:ie))
-smixr(is:ie) = wetfac(is:ie)*qsttg(is:ie) + (1.-wetfac(is:ie))*min( qsttg(is:ie), qg(is:ie,1) )
+au(:)   = u(is:ie,1) - ou(:)
+av(:)   = v(is:ie,1) - ov(:)
+umag(:) = max( sqrt(au(:)**2+av(:)**2), vmodmin )
+es(:) = establ(tss(is:ie))
+qsttg(:)  = 0.622*es(:)/(ps(is:ie)-es(:))
+smixr(:) = wetfac(is:ie)*qsttg(:) + (1.-wetfac(is:ie))*min( qsttg(:), qg(is:ie,1) )
 
-call screencalc(ie-is+1,qgscrn(is:ie),rhscrn(is:ie),tscrn(is:ie),uscrn(is:ie),u10(is:ie),   &
-                ustar(is:ie),tstar(is:ie),qstar(is:ie),thetavstar(is:ie),  &
-                zo(is:ie),zoh(is:ie),zoq(is:ie),tss(is:ie),t(is:ie,1),smixr(is:ie),         &
-                qg(is:ie,1),umag(is:ie),ps(is:ie),zminx(is:ie),sig(1))
+call screencalc(imax,qgscrn(:),rhscrn(:),tscrn(:),uscrn(:),u10(:),              &
+                ustar(:),tstar(:),qstar(:),thetavstar(:),                       &
+                zo(is:ie),zoh(is:ie),zoq(is:ie),tss(is:ie),t(is:ie,1),smixr(:), &
+                qg(is:ie,1),umag(:),ps(is:ie),zminx(:),sig(1))
 
-atu(is:ie) = au(is:ie)*u10(is:ie)/umag(is:ie) + ou(is:ie)
-atv(is:ie) = av(is:ie)*u10(is:ie)/umag(is:ie) + ov(is:ie)      
-u10m(:)    = sqrt(atu(is:ie)*atu(is:ie)+atv(is:ie)*atv(is:ie))
+atu(:) = au(:)*u10(:)/umag(:) + ou(:)
+atv(:) = av(:)*u10(:)/umag(:) + ov(:)      
+u10m(:)    = sqrt(atu(:)**2+atv(:)**2)
 
 return
 end subroutine update_u10m    

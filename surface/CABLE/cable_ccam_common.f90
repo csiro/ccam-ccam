@@ -74,7 +74,7 @@ public xpleaf, xpwood, xpfroot, xpmet, xpstr, xpcwd, xpmic, xpslow, xppass, xroo
 public emleaf, emsoil, sboltz
 
 ! cable parameters
-public npatch, icycle, mp_global, grid_mp
+public npatch, icycle, mp_global, mp_pop, grid_mp
 public mplant, mlitter, msoil, mso, mvtype, mstype
 public forest, shrub, wood, cwd, leaf, froot, metb, str, mic, slow, pass
 public cbm_ms, mp, ktau_gl, kend_gl, kwidth_gl, cbm_nrb
@@ -122,7 +122,7 @@ public casapool, phen, pop
 ! from cable_ccam4
 public tdata
 public cable_pack, cable_unpack, pop_pack, pop_unpack
-public setp, cpyin, cpyout
+public cable_pack_t, cable_unpack_t, pop_pack_t, pop_unpack_t
 
 
 ! CABLE biophysical options
@@ -159,6 +159,7 @@ integer, parameter :: maxtile = 7          ! maximum possible number of tiles in
                                            ! (1-5=natural/secondary, 6-7=pasture/rangeland, 8-9=crops)
 integer, save :: maxnb                     ! maximum number of tiles within a gridbox
 integer, save :: mp_global                 ! maximum number of points on this process (sum of all land tiles)
+integer, save :: mp_pop                    ! maximum number of points on this process for POP
 
 integer, dimension(:), allocatable, target, save :: cveg ! CABLE vegetation index for each point
 real, dimension(:), allocatable, target, save :: sv      ! area fraction for each point

@@ -76,6 +76,7 @@ public nf_def_dim, nf_def_var, nf_def_var_deflate, nf_def_var_chunking
 public nf_rename_dim, nf_rename_att, nf_rename_var
 public nf_put_att_text, nf_put_att_int2, nf_put_att_real, nf_put_att_int, nf_put_att_int1
 public nf_put_att_double
+public nf_put_vars_text
 public nf_put_vara_real, nf_put_vara_int, nf_put_vara_int2, nf_put_vara_double
 public nf_put_var_real, nf_put_var_int
 public nf_put_var1_int, nf_put_var1_real, nf_put_var1_double, nf_put_var1_text, nf_put_var1_int1
@@ -563,6 +564,15 @@ integer (C_INT) function nc_put_att_double(ncid,varid,name,xtype,size,dp) bind(C
   type (C_PTR), value :: dp
   character, dimension(*) :: name
 end function nc_put_att_double
+    
+integer (C_INT) function nc_put_vars_text(ncid,varid,start,ncount,stride,tp) bind(C, name='nc_put_vars_text')
+  use, intrinsic :: ISO_C_BINDING
+  implicit none
+  integer (C_INT), value :: ncid, varid
+  integer (C_SIZE_T), dimension(*) :: start, ncount
+  integer (C_INTPTR_T), dimension(*) :: stride
+  character, dimension(*) :: tp
+end function nc_put_vars_text    
     
 integer (C_INT) function nc_put_vara_float(ncid,varid,start,count,rp) bind(C, name='nc_put_vara_float')
   use, intrinsic :: ISO_C_BINDING
@@ -4174,6 +4184,31 @@ integer function nf_put_att_double_v(ncid,varid,name,xtype,dlen,dp) result(ierr)
   c_dp = dp
   ierr = nc_put_att_double(c_ncid,c_varid,c_name,c_xtype,c_dlen,C_LOC(c_dp))
 end function nf_put_att_double_v
+
+integer function nf_put_vars_text(ncid,varid,start,ncount,stride,tp) result(ierr)
+  implicit none
+  integer, intent(in) :: ncid, varid
+  integer, dimension(:), intent(in) :: start, ncount, stride  
+  character(len=*), intent(in) :: tp
+  integer (C_INT) :: c_ncid, c_varid
+  integer (C_INT), target :: c_ndims
+  integer (C_SIZE_T), dimension(size(start)) :: c_start, c_ncount
+  integer (C_INTPTR_T), dimension(size(stride)) :: c_stride
+  character, dimension(len(tp)+1) :: c_tp
+  integer i, ndims
+  c_ncid = ncid
+  c_varid = varid - 1
+  c_ndims = size(start)
+  ierr = nc_inq_varndims(c_ncid,c_varid,C_LOC(c_ndims))
+  ndims = c_ndims
+  do i = 1,ndims
+    c_start(ndims-i+1) = start(i) - 1
+    c_ncount(ndims-i+1) = ncount(i)
+    c_stride(ndims-i+1) = stride(i)
+  end do
+  call cf_strcopy(tp,c_tp)
+  ierr = nc_put_vars_text(c_ncid,c_varid,c_start,c_ncount,c_stride,c_tp)
+end function nf_put_vars_text
 
 integer function nf_put_vara_real_d1(ncid,varid,start,ncount,fp) result(ierr)
   implicit none

@@ -113,7 +113,7 @@ implicit none
 
 private
 public sib4
-public cablesettemp, newcbmwb, cableinflow, cbmemiss, cable_casatile
+public cableinflow, cbmemiss, cable_casatile, newcbmwb
 
 ! Imported from cable_ccam_common
 public proglai, progvcmax, maxtile, soil_struc, cable_pop, ccycle, cable_potev
@@ -177,29 +177,11 @@ real, dimension(imax,3) :: lsmass, lssdn, ltggsn
 real, dimension(imax) :: lcnbp, lcnpp, lfnee, lfpn, lfrd, lfrp, lfrpr, lfrpw, lfrs
 real, dimension(imax) :: latmco2
 real, dimension(imax) :: lfevc, lplant_turnover, lplant_turnover_wood
-type(air_type) :: lair
-type(balances_type) :: lbal
-type(canopy_type) :: lcanopy
-type(casa_balance) :: lcasabal
-type(casa_flux) :: lcasaflux
-type(casa_met) :: lcasamet
-type(casa_pool) :: lcasapool
-type(climate_type) :: lclimate
-type(met_type) :: lmet
-type(phen_variable) :: lphen
-type(pop_type) :: lpop
-type(radiation_type) :: lrad
-type(roughness_type) :: lrough
-type(soil_parameter_type) :: lsoil
-type(soil_snow_type) :: lssnow
-type(sum_flux_type) :: lsum_flux
-type(veg_parameter_type) :: lveg
 
-!$omp do schedule(static) private(is,ie,js,je,ico2,igas,x,k,iyr,imo,iday),                                     &
-!$omp private(lclitter,lcnbp,lcnpp,lcplant,lcsoil,lfnee,lfpn),                                                 &
-!$omp private(lfrd,lfrp,lfrpr,lfrpw,lfrs,lnilitter,lniplant,lnisoil,lplitter,lpplant,lpsoil),                  &
-!$omp private(lsmass,lssdn,ltgg,ltggsn,lwb,lwbice,lair,lbal,lcanopy,lcasabal,latmco2),                         &
-!$omp private(lcasaflux,lcasamet,lcasapool,lclimate,lmet,lphen,lpop,lrad,lrough,lsoil,lssnow,lsum_flux,lveg),  &
+!$omp do schedule(static) private(is,ie,js,je,ico2,igas,x,k,iyr,imo,iday)                                      &
+!$omp private(lclitter,lcnbp,lcnpp,lcplant,lcsoil,lfnee,lfpn)                                                  &
+!$omp private(lfrd,lfrp,lfrpr,lfrpw,lfrs,lnilitter,lniplant,lnisoil,lplitter,lpplant,lpsoil)                   &
+!$omp private(lsmass,lssdn,ltgg,ltggsn,lwb,lwbice,latmco2)                                                     &
 !$omp private(lfevc,lplant_turnover,lplant_turnover_wood,lwb_clim)
 do tile = 1,ntiles
   is = (tile-1)*imax + 1
@@ -270,29 +252,6 @@ do tile = 1,ntiles
       end if
     end if  
     
-    !set pointers to pass through
-    call setp(air,lair,tile)
-    call setp(bal,lbal,tile)
-    call setp(canopy,lcanopy,tile)
-    call setp(met,lmet,tile)
-    call setp(rad,lrad,tile)
-    call setp(rough,lrough,tile)
-    call setp(soil,lsoil,tile)
-    call setp(ssnow,lssnow,tile)
-    call setp(sum_flux,lsum_flux,tile)
-    call setp(veg,lveg,tile)
-    if ( ccycle/=0 ) then
-      call setp(casabal,lcasabal,tile)
-      call setp(casaflux,lcasaflux,tile)
-      call setp(casamet,lcasamet,tile)
-      call setp(casapool,lcasapool,tile)
-      call setp(phen,lphen,tile)
-      if ( cable_pop==1 ) then
-        call cpyin(pop,lpop,tile)  
-      end if    
-    end if
-    !call setp(climate,lclimate,tile)  ! disable climate
-
     call sib4_work(albnirdif(is:ie),albnirdir(is:ie),albnirsav(is:ie),albvisdif(is:ie),albvisdir(is:ie),                 &
                    albvissav(is:ie),cansto(is:ie),cdtq(is:ie),cduv(is:ie),lclitter,lcnbp,                                &
                    lcnpp,condg(is:ie),conds(is:ie),condx(is:ie),lcplant,lcsoil,eg(is:ie),epot(is:ie),fbeamnir(is:ie),    &
@@ -303,15 +262,11 @@ do tile = 1,ntiles
                    sigmf(is:ie),lsmass,snage(is:ie),snowd(is:ie),snowmelt(is:ie),lssdn,ssdnn(is:ie),                     &
                    sv(js:je),sgdn(is:ie),swrsave(is:ie),t(is:ie,1),ltgg,ltggsn,theta(is:ie),                             &
                    latmco2,tss(is:ie),ustar(is:ie),vlai(is:ie),vl2(js:je),vmod(is:ie),                                   &
-                   lwb,lwbice,wetfac(is:ie),zo(is:ie),zoh(is:ie),zoq(is:ie),evspsbl(is:ie),sbl(is:ie),wtd(is:ie),lair,   &
-                   lbal,lcanopy,lcasabal,casabiome,lcasaflux,lcasamet,lcasapool,lclimate,lmet,lphen,lpop,lrad,lrough,    &
-                   lsoil,lssnow,lsum_flux,lveg,lfevc,lplant_turnover,lplant_turnover_wood,lwb_clim,imax,tile)
-
-    if ( ccycle/=0 ) then
-      if ( cable_pop==1 ) then
-        call cpyout(pop,lpop,tile)  
-      end if    
-    end if
+                   lwb,lwbice,wetfac(is:ie),zo(is:ie),zoh(is:ie),zoq(is:ie),evspsbl(is:ie),sbl(is:ie),wtd(is:ie),        &
+                   air(tile),bal(tile),canopy(tile),casabal(tile),casabiome(tile),casaflux(tile),casamet(tile),          &
+                   casapool(tile),climate(tile),met(tile),phen(tile),pop(tile),rad(tile),rough(tile),                    &
+                   soil(tile),ssnow(tile),sum_flux(tile),veg(tile),lfevc,lplant_turnover,lplant_turnover_wood,           &
+                   lwb_clim,imax,tile)
     
     smass(is:ie,:) = lsmass
     ssdn(is:ie,:) = lssdn
@@ -610,7 +565,6 @@ canopy%fh   = canopy%fhv + canopy%fhs
 canopy%fev  = canopy%fevc + canopy%fevw
 canopy%fe   = canopy%fev + canopy%fes
 canopy%rnet = canopy%fns + canopy%fnv
-
 
 ! Calculate radiative/skin temperature:
 !Jan 2018: UM assumes a single emissivity for the surface in the radiation scheme
@@ -1099,27 +1053,45 @@ use parm_m
   
 integer, intent(in) :: tile,imax
 integer, intent(in) :: mvegt,mode
+integer js, je
 real, dimension(imax), intent(out) :: trsrc
 
-call cbmemiss_work(trsrc,mvegt,mode,imax,tdata(tile)%tind,tdata(tile)%tmap,tdata(tile)%maxnb)
+trsrc = 0.
+if ( tdata(tile)%mp>0 ) then
+  js = tdata(tile)%toffset + 1
+  je = tdata(tile)%toffset + tdata(tile)%mp
+  call cbmemiss_work(trsrc,mvegt,mode,imax,        &
+                     tdata(tile)%mp,sv(js:je),     &
+                     veg(tile),canopy(tile),       &
+                     tdata(tile)%tind,             &
+                     tdata(tile)%toffset,          &
+                     tdata(tile)%tmap,             &
+                     tdata(tile)%maxnb)
+end if 
   
 return
 end subroutine cbmemiss
 
-subroutine cbmemiss_work(trsrc,mvegt,mode,imax,tind,tmap,maxnb)
+subroutine cbmemiss_work(trsrc,mvegt,mode,imax, &
+                         cbm_mp,sv,             &
+                         veg,canopy,            &
+                         tind,toffset,tmap,maxnb)
   
 use parm_m
   
-integer, intent(in) :: imax
-integer, intent(in) :: mvegt,mode
-integer nb
-real, dimension(imax), intent(out) :: trsrc
-integer, dimension(maxtile,2), intent(in) :: tind
-logical, dimension(imax,maxtile), intent(in) :: tmap
+integer, intent(in) :: imax, cbm_mp
+integer, intent(in) :: mvegt, mode
 integer, intent(in) :: maxnb
+integer, intent(in) :: toffset
+integer, dimension(maxtile,2), intent(in) :: tind
+integer is, ie, nb
+real, dimension(imax), intent(out) :: trsrc
+real, dimension(cbm_mp), intent(in) :: sv
 real, dimension(imax) :: fpn,frd,frp,frs
-real, dimension(size(sv)) :: wgt
-integer :: is, ie
+real, dimension(cbm_mp) :: wgt
+logical, dimension(imax,maxtile), intent(in) :: tmap
+type(veg_parameter_type), intent(in) :: veg
+type(canopy_type), intent(in) :: canopy
 
 if ( nsib/=6 .and. nsib/=7 ) then
   write(6,*) "ERROR: Attempted to read CABLE emissions with CABLE disabled"
@@ -1131,8 +1103,8 @@ frd=0.
 frp=0.
 frs=0.
 do nb = 1,maxnb
-  is = tind(nb,1)
-  ie = tind(nb,2)
+  is = tind(nb,1) - toffset
+  ie = tind(nb,2) - toffset
   where ( veg%iveg(is:ie)==mvegt )
     wgt(is:ie) = 1.
   elsewhere
@@ -1143,7 +1115,7 @@ do nb = 1,maxnb
   frp = frp + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%frp(is:ie)),  tmap(:,nb),0.)
   frs = frs + unpack(wgt(is:ie)*sv(is:ie)*real(canopy%frs(is:ie)),  tmap(:,nb),0.)
 end do
-  
+
 select case( mode )
   case(1)
     trsrc = fpn - frd
@@ -1283,10 +1255,6 @@ end subroutine vcmax_feedback
 ! POP subroutines
 subroutine casa_pop_firstcall(lalloc,casabiome,casaflux,casamet,casapool,phen,pop,soil,veg)
 
-use cc_mpi, only : myid
-
-implicit none
-
 integer, intent(in) :: lalloc
 type(casa_biome), intent(inout) :: casabiome
 type(casa_flux), intent(inout) :: casaflux
@@ -1300,6 +1268,7 @@ type(veg_parameter_type), intent(inout) :: veg
 call casa_allocation(veg,soil,casabiome,casaflux,casapool,casamet,phen,lalloc)
 
 if ( POP%np>0 ) then
+
   where ( pop%pop_grid(:)%cmass_sum_old>0.001_8 .and. pop%pop_grid(:)%cmass_sum>0.001_8 )
     casaflux%frac_sapwood(POP%Iwood) = real( POP%pop_grid(:)%csapwood_sum/ POP%pop_grid(:)%cmass_sum, 8)
     casaflux%sapwood_area(POP%Iwood) = real( max(POP%pop_grid(:)%sapwood_area/10000._dp, 1.e-6_dp), 8)
@@ -1331,14 +1300,14 @@ end if
 return
 end subroutine casa_pop_firstcall
 
-subroutine casa_pop_secondcall(mp_POP,casaflux,pop)
+subroutine casa_pop_secondcall(mp_POP_tile,casaflux,pop)
 
-integer, intent(in) :: mp_POP
+integer, intent(in) :: mp_POP_tile
 type(casa_flux), intent(inout) :: casaflux
 type(pop_type), intent(inout) :: pop
-real(kind=dp), dimension(mp_POP) :: tmp
+real(kind=dp), dimension(mp_POP_tile) :: tmp
 
-if ( mp_POP>0 ) then
+if ( mp_POP_tile>0 ) then
 
   tmp = (POP%pop_grid(:)%stress_mortality + POP%pop_grid(:)%crowding_mortality &
         +POP%pop_grid(:)%cat_mortality + POP%pop_grid(:)%fire_mortality  )
@@ -1396,15 +1365,20 @@ end subroutine POPdriver
 
 subroutine newcbmwb
 
+use newmpar_m
 use soilsnow_m
 
-integer k
+integer k, is, ie, tile
 
-if ( mp_global>0 ) then
-  do k = 1,cbm_ms
-    call cable_pack(wb(:,k),ssnow%wb(:,k))
-  end do
-end if
+do tile = 1,ntiles
+  is = (tile-1)*imax + 1
+  ie = tile*imax
+  if ( tdata(tile)%mp>0 ) then
+    do k = 1,cbm_ms
+      call cable_pack_t(wb(is:ie,k),ssnow(tile)%wb(:,k),tile)
+    end do
+  end if
+end do
 
 return
 end subroutine newcbmwb
@@ -1416,6 +1390,7 @@ use newmpar_m
 implicit none
 
 integer, intent(in) :: k, n
+integer tile, is, ie
 real, dimension(ifull), intent(out) :: dat_out
 character(len=*), intent(in) :: vname
 
@@ -1431,7 +1406,13 @@ select case(vname)
       case(3)
         dat_out(:) = real(cfroot(n))
     end select  
-    call cable_casatile_work(n,casapool%cplant(:,k),dat_out)
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%cplant(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("nplant")
     select case(k)
       case(1)
@@ -1441,7 +1422,13 @@ select case(vname)
       case(3)
         dat_out(:) = real(nfroot(n))
     end select
-    call cable_casatile_work(n,casapool%nplant(:,k),dat_out)
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then 
+        call cable_casatile_work(n,casapool(tile)%nplant(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("pplant")
     select case(k)
       case(1)
@@ -1450,8 +1437,14 @@ select case(vname)
         dat_out(:) = real(xpwood(n))
       case(3)
         dat_out(:) = real(xpfroot(n))  
-    end select      
-    call cable_casatile_work(n,casapool%pplant(:,k),dat_out)
+    end select
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%pplant(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("clitter")
     select case(k)
       case(1)
@@ -1461,7 +1454,13 @@ select case(vname)
       case(3)
         dat_out(:) = real(ccwd(n))
     end select
-    call cable_casatile_work(n,casapool%clitter(:,k),dat_out)
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%clitter(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("nlitter")
     select case(k)
       case(1)
@@ -1470,8 +1469,14 @@ select case(vname)
         dat_out(:) = real(nstr(n))
       case(3)
         dat_out(:) = real(ncwd(n))
-    end select      
-    call cable_casatile_work(n,casapool%nlitter(:,k),dat_out)
+    end select
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%nlitter(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("plitter")
     select case(k)
       case(1)
@@ -1480,8 +1485,14 @@ select case(vname)
         dat_out(:) = real(xpstr(n)) 
       case(3)
         dat_out(:) = real(xpcwd(n))
-    end select      
-    call cable_casatile_work(n,casapool%plitter(:,k),dat_out)
+    end select
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%plitter(:,k),dat_out(is:ie),tile)
+      end if
+    end do  
   case("csoil")
     select case(k)
       case(1)
@@ -1491,7 +1502,13 @@ select case(vname)
       case(3)
         dat_out(:) = real(cpass(n))  
     end select
-    call cable_casatile_work(n,casapool%csoil(:,k),dat_out)
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%csoil(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("nsoil")
     select case(k)
       case(1)
@@ -1500,8 +1517,14 @@ select case(vname)
         dat_out(:) = real(nslow(n))
       case(3)
         dat_out(:) = real(npass(n))
-    end select      
-    call cable_casatile_work(n,casapool%nsoil(:,k),dat_out)
+    end select
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%nsoil(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case("psoil")
     select case(k)
       case(1)
@@ -1510,8 +1533,14 @@ select case(vname)
         dat_out(:) = real(xpslow(n))
       case(3)
         dat_out(:) = real(xppass(n))
-    end select      
-    call cable_casatile_work(n,casapool%psoil(:,k),dat_out)
+    end select
+    do tile = 1,ntiles
+      is = (tile-1)*imax + 1
+      ie = tile*imax
+      if ( tdata(tile)%mp>0 ) then
+        call cable_casatile_work(n,casapool(tile)%psoil(:,k),dat_out(is:ie),tile)
+      end if
+    end do
   case default
     write(6,*) "ERROR: Unknown option for cable_tile ",trim(vname)
     stop -1
@@ -1519,26 +1548,26 @@ end select
 
 end subroutine cable_casatile
 
-subroutine cable_casatile_work(n,dat_in,dat_out)
+subroutine cable_casatile_work(n,dat_in,dat_out,tile)
 
 use newmpar_m
 
 implicit none
 
-integer, intent(in) :: n
+integer, intent(in) :: n, tile
 integer nb
-real, dimension(:), intent(inout) :: dat_out
+real, dimension(imax), intent(inout) :: dat_out
 real(kind=8), dimension(:), intent(in) :: dat_in
-integer, dimension(size(dat_out)) :: iveg_local
-real, dimension(size(dat_out)) :: dat_local
+integer, dimension(imax) :: iveg_local
+real(kind=8), dimension(imax) :: dat_local
 
 do nb = 1,maxnb
   iveg_local(:) = 0  
-  call cable_unpack(veg%iveg,iveg_local,nb)
+  call cable_unpack_t(veg(tile)%iveg,iveg_local,nb,tile)
   dat_local(:) = 0.
-  call cable_unpack(dat_in,dat_local,nb)
-  where ( iveg_local(:)==n .and. dat_local(:)>1.e-8 )
-    dat_out(:) = dat_local(:)
+  call cable_unpack_t(dat_in,dat_local,nb,tile)
+  where ( iveg_local(:)==n .and. dat_local(:)>1.e-8_8 )
+    dat_out(:) = real(dat_local(:))
   end where
 end do
 
@@ -1552,49 +1581,40 @@ subroutine cableinflow(inflow)
 use newmpar_m
 use soil_m
 
-integer k
+integer k, tile, js, je
 real, dimension(ifull), intent(inout) :: inflow
 real, dimension(ifull) :: delflow
 real, dimension(mp_global) :: xx, ll, delxx
 real, dimension(mp_global) :: dummy_unpack
 
-if ( mp_global<=0 ) return
+if ( mp_global>0 ) then
 
-call cable_pack( inflow(1:ifull), xx )
-delxx(1:mp_global) = 0.
-do k = 1,cbm_ms
-  ll(1:mp_global) = real( max( soil%sfc(1:mp_global)-ssnow%wb(1:mp_global,k), 0._8 )*1000._8*soil%zse(k) )
-  ll(1:mp_global) = min( xx(1:mp_global), ll(1:mp_global) )
-  ssnow%wb(1:mp_global,k) = ssnow%wb(1:mp_global,k) + real(ll(1:mp_global),8)/(1000._8*soil%zse(k))
-  delxx(1:mp_global) = delxx(1:mp_global) - ll(1:mp_global)
-end do
-delflow(1:ifull) = 0.
-dummy_unpack = sv(1:mp_global)*delxx(1:mp_global)
-call cable_unpack(dummy_unpack,delflow(1:ifull))
-inflow(1:ifull) = inflow(1:ifull) + delflow(1:ifull)
+  call cable_pack( inflow(1:ifull), xx )
+  delxx(1:mp_global) = 0.
+  dummy_unpack = 0.
+  
+  do tile = 1,ntiles
+    js = tdata(tile)%toffset + 1
+    je = tdata(tile)%toffset + tdata(tile)%mp
+    if ( tdata(tile)%mp>0 ) then
+      do k = 1,cbm_ms
+        ll(js:je) = real( max( soil(tile)%sfc-ssnow(tile)%wb(:,k), 0._8 )*1000._8*soil(tile)%zse(k) )
+        ll(js:je) = min( xx(js:je), ll(js:je) )
+        ssnow(tile)%wb(:,k) = ssnow(tile)%wb(:,k) + real(ll(js:je),8)/(1000._8*soil(tile)%zse(k))
+        delxx(js:je) = delxx(js:je) - ll(js:je)
+      end do
+      dummy_unpack(js:je) = sv(js:je)*delxx(js:je)
+    end if
+  end do  
+  
+  delflow(1:ifull) = 0.      
+  call cable_unpack(dummy_unpack,delflow(1:ifull))
+  inflow(1:ifull) = inflow(1:ifull) + delflow(1:ifull)
+  
+end if
 
 return
 end subroutine cableinflow
-
-! *************************************************************************************  
-! This overrides the snow and surface temperatures for the SCM mode
-subroutine cablesettemp(tset)
-
-use newmpar_m
-
-integer k
-real, dimension(ifull), intent(in) :: tset
-
-ssnow%tss = real(tset(:),8)
-do k = 1,3
-  ssnow%tggsn(:,k) = real(tset(:),8)
-end do
-do k = 1,ms
-  ssnow%tgg(:,k) = real(tset(:),8)
-end do
-
-return
-end subroutine cablesettemp
 
 end module cable_ccam
 

@@ -152,7 +152,7 @@ if ( aero_update==aero_split ) then
     do tile = 1,ntiles
       js = (tile-1)*imax + 1
       je = tile*imax
-      call update_u10m(js,je,u10_l(js:je))
+      call update_u10m(tile,u10_l(js:je))
     end do
     !$omp end do nowait
   end if
