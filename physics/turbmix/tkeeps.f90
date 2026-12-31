@@ -160,7 +160,9 @@ subroutine tkemix(kmo,theta,qvg,qlg,qfg,ni,stratcloud,ua,va,zi,fg,eg,cduv,      
                   bf_o,mixdepth_o,mixind_o,rad_o,                                      &
                   i_u,i_v,fracice,icefg_a,imass,cd_ice,cdbot_ice,                      &
                   imax,kl,ol)
-                  
+
+use mlo_ctrl, only : mlocheck
+
 implicit none
 
 integer, intent(in) :: imax, kl, ol, mode
@@ -221,6 +223,9 @@ logical, dimension(imax), intent(in) :: land
 
 cm12 = 1./sqrt(cm0)
 cm34 = sqrt(sqrt(cm0**3))
+
+call mlocheck("Before coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
+              water_v=w_v,ice_u=i_u,ice_v=i_v)
 
 ! Here TKE and eps are on full levels to use CCAM advection routines
 ! Idealy we would reversibly stagger to vertical half-levels for this
@@ -517,6 +522,9 @@ end do
 if ( mode==2 .or. mode==3 ) then
   fg = fg_ave
 end if
+
+call mlocheck("Coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
+              water_v=w_v,ice_u=i_u,ice_v=i_v)
 
 return
 end subroutine tkemix
@@ -1074,7 +1082,7 @@ subroutine update_coupled(thetal,qvg,qlg,qfg,ni,stratcloud,       &
                           mixdepth_o,mixind_o,wt0_o,              &
                           tke_o,eps_o,sigkap,ddts,imax,kl,ol)
 
-use mlo_ctrl, only : mlo_updatekm, mlocheck, minsfc, cp0, wrtemp, wrtrho
+use mlo_ctrl, only : mlo_updatekm, minsfc, cp0, wrtemp, wrtrho
 
 implicit none
 
@@ -1126,9 +1134,6 @@ real, dimension(imax), intent(inout) :: wt0_o
 real, dimension(imax,ol), intent(inout) :: tke_o, eps_o
 integer, dimension(imax), intent(in) :: mixind_o
 logical, dimension(imax), intent(in) :: land
-
-call mlocheck("Before coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
-              water_v=w_v,ice_u=i_u,ice_v=i_v)
 
 ! Calculate surface fluxes
 wq0_a = eg/(rhos*lv)  ! qtot flux
@@ -1553,9 +1558,6 @@ wu0_o = -(1.-fracice)*rhoa1*cd_water*(ua(:,1)-w_u(:,1))/wrtrho
 wv0_o = -(1.-fracice)*rhoa1*cd_water*(va(:,1)-w_v(:,1))/wrtrho
 wu0_o = wu0_o + fracice*cdbot_ice*(w_u(:,1)-i_u(:))
 wv0_o = wv0_o + fracice*cdbot_ice*(w_v(:,1)-i_v(:))
-
-call mlocheck("Coupled-mixing",water_temp=w_t,water_sal=w_s,water_u=w_u, &
-              water_v=w_v,ice_u=i_u,ice_v=i_v)
 
 return
 end subroutine update_coupled

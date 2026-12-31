@@ -448,39 +448,39 @@ do tile = 1,ntiles
   tdata(tile)%maxnb = 0
 end do
 
+! allocate memory per tile
+allocate( air(ntiles) )
+allocate( bgc(ntiles) )
+allocate( canopy(ntiles) )
+allocate( met(ntiles) )
+allocate( bal(ntiles) )
+allocate( rad(ntiles) )
+allocate( rough(ntiles) )
+allocate( soil(ntiles) )
+allocate( ssnow(ntiles) )
+allocate( sum_flux(ntiles) )
+allocate( veg(ntiles) )
+allocate( climate(ntiles) )
+  
+allocate( casabiome(ntiles) )
+allocate( casapool(ntiles) )
+allocate( casaflux(ntiles) )
+allocate( casamet(ntiles) )
+allocate( casabal(ntiles) )
+allocate( phen(ntiles) )
+  
+allocate( pop(ntiles) )
+  
 if ( mp_global>0 ) then
-    
+
   ! mp_global = sum(tdata(:)%mp
   ! or the sum of gridpoints over all tiles
   allocate( sv(mp_global) )
   allocate( vl2(mp_global) )
   allocate( cveg(mp_global) )
-  allocate( csoilm(mp_global) )
+  allocate( csoilm(mp_global) )    
   allocate( dummy_unpack(mp_global) )
-  
-  ! allocate memory per tile
-  allocate( air(ntiles) )
-  allocate( bgc(ntiles) )
-  allocate( canopy(ntiles) )
-  allocate( met(ntiles) )
-  allocate( bal(ntiles) )
-  allocate( rad(ntiles) )
-  allocate( rough(ntiles) )
-  allocate( soil(ntiles) )
-  allocate( ssnow(ntiles) )
-  allocate( sum_flux(ntiles) )
-  allocate( veg(ntiles) )
-  allocate( climate(ntiles) )
-  
-  allocate( casabiome(ntiles) )
-  allocate( casapool(ntiles) )
-  allocate( casaflux(ntiles) )
-  allocate( casamet(ntiles) )
-  allocate( casabal(ntiles) )
-  allocate( phen(ntiles) )
-  
-  allocate( pop(ntiles) )
-  
+    
   ! allocate even if zero size
   do tile = 1,ntiles
     call alloc_cbm_var(air(tile), tdata(tile)%mp)
@@ -907,7 +907,7 @@ if ( mp_global>0 ) then
     
     cplant=0.
     clitter=0.
-    csoilm=0.
+    csoil=0.
     niplant=0.
     nilitter=0.
     nisoil=0.
@@ -980,7 +980,7 @@ if ( mp_global>0 ) then
           tdata(tile)%pind(nb,1) = ipos + 1
           do iq = is,ie
             if ( land(iq) ) then
-              if ( svs(iq,n)>0. ) then
+              if ( svs(iq,nb)>0. ) then
                 i = i + 1  
                 if ( casamet(tile)%iveg2(i)==forest .or. casamet(tile)%iveg2(i)==shrub ) then
                   ipos = ipos + 1
