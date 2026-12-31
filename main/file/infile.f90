@@ -1283,6 +1283,9 @@ if ( myid==0 ) then
   write(6,*) 'Closing input file'
 end if
 
+if ( myid==0 ) then
+  write(6,*) '--> Close file'
+end if
 if ( allocated(pncid) ) then
   plen = size(pncid)
   do ipf = 0,plen-1
@@ -1294,6 +1297,9 @@ if ( allocated(pncid) ) then
   deallocate( ppanid, ppiid, ppjid )
 end if
 
+if ( myid==0 ) then
+  write(6,*) '--> Deallocate arrays'
+end if
 if ( allocated(pprid) ) then
   deallocate(pprid)
 end if
@@ -1314,9 +1320,16 @@ if ( allocated(filemap_indx) ) then
   filemap_indxlen = 0
 end if
 
+if ( myid==0 ) then
+  write(6,*) '--> Finalize shared memory windows'
+end if
 call ccmpi_filewinfinalize
 
 ncidold = -1 ! flag onthefly to load metadata
+
+if ( myid==0 ) then
+  write(6,*) '--> Leaving histclose'
+end if
 
 return
 end subroutine histclose
@@ -1573,7 +1586,7 @@ integer, intent(in) :: time_freq, time_method, area_method
 integer, dimension(ndim), intent(in) :: dim
 integer ier
 integer(kind=4) vtype, idv, lcdfid, lsize, lcompression
-integer(kind=4) ldlen, ltlen, tlen, lil, ljl
+integer(kind=4) ldlen, lelen, lil, ljl
 integer(kind=4), dimension(ndim) :: ldim
 integer(kind=4), dimension(ndim) :: chunks
 real, intent(in) :: xmin, xmax
@@ -1600,14 +1613,16 @@ if ( localhist .and. ndim>3 ) then
   ! MJT notes - PR identified (/il, jl, kl, vnode_nproc, min(10, tlen)/) as optimal.
   lil = int(il,kind=4)
   ljl = int(jl,kind=4)
-  !ier = nf90_inquire_dimension(lcdfid,ldim(ndim),len=tlen)
-  !ltlen = min( 24, tlen )
   select case(ndim)
     case(6)
       ier = nf90_inquire_dimension(lcdfid,ldim(3),len=ldlen)
-      chunks = (/ lil, ljl, ldlen, 1_4, 1_4, 1_4 /)
+      call ncmsg("def_var - "//trim(name),ier)
+      ier = nf90_inquire_dimension(lcdfid,ldim(4),len=lelen)
+      call ncmsg("def_var - "//trim(name),ier)
+      chunks = (/ lil, ljl, ldlen, lelen, 1_4, 1_4 /)
     case(5)
       ier = nf90_inquire_dimension(lcdfid,ldim(3),len=ldlen)
+      call ncmsg("def_var - "//trim(name),ier)
       chunks = (/ lil, ljl, ldlen, 1_4, 1_4 /)
     case(4)
       chunks = (/ lil, ljl, 1_4, 1_4 /)
@@ -1621,12 +1636,15 @@ if ( localhist .and. ndim>3 ) then
   ier = nf90_def_var(lcdfid, name, vtype, ldim, idv)
   call ncmsg("def_var - "//trim(name),ier)
   ier = nf90_def_var_deflate(lcdfid, idv, 1_4, 1_4, lcompression)
+  call ncmsg("def_var - "//trim(name),ier)
   ier = nf90_def_var_chunking(lcdfid, idv, NF90_CHUNKED, chunks )
+  call ncmsg("def_var - "//trim(name),ier)
 else
   lcompression = compression
   ier = nf90_def_var(lcdfid, name, vtype, ldim, idv)
   call ncmsg("def_var - "//trim(name),ier)
   ier = nf90_def_var_deflate(lcdfid, idv, 1_4, 1_4, lcompression)
+  call ncmsg("def_var - "//trim(name),ier)
 end if
 lsize = len_trim(lname)
 ier = nf90_put_att(lcdfid,idv,'long_name',lname)

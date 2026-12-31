@@ -828,10 +828,20 @@ contains
       emean = 0._8
       emax = 0._8
       emin = 0._8
+      if ( myid==0 ) then
+        write(6,*) "Report timings"
+        write(6,*) "--> Reduce mean time"
+      end if  
       call MPI_Reduce(tot_time, emean, llen, MPI_DOUBLE_PRECISION, &
                       MPI_SUM, 0_4, lcomm, ierr )
+      if ( myid==0 ) then
+        write(6,*) "--> Reduce max time"
+      end if      
       call MPI_Reduce(tot_time, emax, llen, MPI_DOUBLE_PRECISION,  &
                       MPI_MAX, 0_4, lcomm, ierr )
+      if ( myid==0 ) then
+        write(6,*) "--> Reduce min time"
+      end if      
       call MPI_Reduce(tot_time, emin, llen, MPI_DOUBLE_PRECISION,  &
                       MPI_MIN, 0_4, lcomm, ierr )
       if ( myid == 0 ) then

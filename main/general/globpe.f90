@@ -45,9 +45,9 @@
 ! ---------------------------------------------------------------------------
 !                               Variable data                                  Data/Switches
 ! ---------------------------------------------------------------------------
-!            netcdf_m     sumdd     cc_acc    cc_omp    establ                 File/Parallel/Utils
-!            infile       cc_mpi                        scrnout
-!            ozoneread
+!                    netcdf_m     sumdd     cc_acc    establ                   File/Parallel/Utils
+!                    infile       cc_mpi    cc_omp    scrnout
+!                    ozoneread
 ! ---------------------------------------------------------------------------
 !     GWdrag   Convection   Cloud   Radiation   Surface  Turbmix   Chemistry   Parameterisations
 ! ---------------------------------------------------------------------------
@@ -499,7 +499,8 @@ do ktau = 1,ntau   ! ****** start of main time loop
     call mlodiffusion
     call END_LOG(waterdynamics_end)
   end if
-  if ( mlomode(nmlo)=="ocn_dynamics" .or. mlomode(nmlo)=="ocn_diffusion" ) then
+  if ( mlomode(nmlo)=="ocn_dynamics" .or. mlomode(nmlo)=="ocn_diffusion" .or. &
+       mlomode(nmlo)=="ocn_scm" ) then
     ! SEA ICE  ------------------------------------------------------------
     call START_LOG(waterdynamics_begin)
     call mlonewice
@@ -1040,13 +1041,16 @@ if ( myid==0 ) then
 end if
   
 ! close mesonest files
-call mesonest_close
+call mesonest_close  ! config.f90
 
 #ifdef csircoupled
 ! finalize VCOM
 call vcom_finialize
 #endif
   
+if ( myid==0 ) then
+  write(6,*) "Calculate simulation time"
+end if
 call date_and_time(values=times_total_b)
 call time_diff(total_time,times_total_a,times_total_b)
   
@@ -1109,6 +1113,7 @@ if ( day_diff < 0._8 ) then
   call calendar_function(mdays,kdate_l,cal_leap)
   day_diff = day_diff + real(mdays(month),8)
 end if
+
 t_diff = t_diff + day_diff*86400._8
 
 return
@@ -1917,6 +1922,7 @@ integer iq, k, isoil
 real, dimension(ifull) :: duma
 real, dimension(ifull,kl) :: dums
 real, dimension(kl) :: spmean
+real, dimension(kl+1) :: tmp
 real, dimension(ifull,9) :: tmparr
 complex, dimension(9) :: local_sum, global_sum
 real qtot, pwater, es, psavge, spavge, pslavge
@@ -1975,7 +1981,8 @@ if ( mod(ktau,nmaxpr)==0 .and. mydiag ) then
   write (6,"('rh  ',9f8.3/4x,9f8.3)") spmean(:)
   spmean(:) = ps(idjd)*dpsldt(idjd,:)
   write (6,"('omgf ',9f8.3/5x,9f8.3)") spmean(:) ! in Pa/s
-  write (6,"('sdot ',9f8.3/5x,9f8.3)") sdot(idjd,1:kl)
+  tmp(:) = sdot(idjd,:)
+  write (6,"('sdot ',9f8.3/5x,9f8.3)") tmp(:)
   if ( nextout >= 4 ) then
     write (6,"('xlat,long,pres ',3f8.2)") tr(idjd,nlv,ngas+1),tr(idjd,nlv,ngas+2),tr(idjd,nlv,ngas+3)
   end if
@@ -2009,7 +2016,7 @@ if ( mod(ktau,nmaxpr)==0 .or. ktau==ntau ) then
     write(6,'("spmean ",9f8.3)') spmean
     write(6,'("spavge ",f8.3)') spavge
   end if
-  dums = qg(1:ifull,:)
+  dums(:,:) = qg(1:ifull,:)
   call average(dums,spmean,spavge)
   if ( myid==0 ) then
     write(6,'("qgmean ",9f8.5)') spmean
@@ -2020,12 +2027,12 @@ if ( mod(ktau,nmaxpr)==0 .or. ktau==ntau ) then
   call maxmin(tgg,'tg',ktau,1.,ms)
   call maxmin(tss,'ts',ktau,1.,1)
   call maxmin(pblh,'pb',ktau,1.,1)
-  duma = real(precip)
+  duma(:) = real(precip)
   call maxmin(duma,'pr',ktau,1.,1)
-  duma = real(precc)
+  duma(:) = real(precc)
   call maxmin(duma,'pc',ktau,1.,1)
   call maxmin(convpsav,'co',ktau,1.,1)
-  duma = real(sno)
+  duma(:) = real(sno)
   call maxmin(duma,'sn',ktau,1.,1)        ! as mm during timestep
   call maxmin(rhscrn,'rh',ktau,1.,1)
   call maxmin(ps,'ps',ktau,.01,1)

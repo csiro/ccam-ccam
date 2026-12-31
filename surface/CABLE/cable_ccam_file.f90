@@ -2618,15 +2618,15 @@ do tile = 1,ntiles
     ! also treatment for carbon
     if ( ccycle/=0 ) then
       do k = 1,3    
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%cplant(:,k),tile)  
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%clitter(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%csoil(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%nplant(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%nlitter(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%nsoil(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%pplant(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%plitter(:,k),tile)
-        call redistribute_work(old_sv(js:je),sv(js:js),casapool(tile)%psoil(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%cplant(:,k),tile)  
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%clitter(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%csoil(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%nplant(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%nlitter(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%nsoil(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%pplant(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%plitter(:,k),tile)
+        call redistribute_work(old_sv(js:je),sv(js:je),casapool(tile)%psoil(:,k),tile)
       end do    
       !call redistribute_work(old_sv(js:je),sv(js:je),casamet(tile)%glai,tile)
       !call redistribute_work(old_sv(js:je),sv(js:je),phen(tile)%phen,tile)
@@ -4003,6 +4003,7 @@ if ( cable_pop==1 ) then
     dat = 0._8
     dat_in = 0._8
     if ( diaglevel_pop > 0 ) then
+      dat = 0._8  
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4017,6 +4018,7 @@ if ( cable_pop==1 ) then
       call histwrt(dat,vname,idnc,iarch,local,.true.)
     end if
     if ( itype==-1 ) then !just for restart file
+      dat = 0._8  
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4027,6 +4029,7 @@ if ( cable_pop==1 ) then
       end do 
       write(vname,'("t",I1.1,"_pop_grid_cmass_sum_old")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4037,6 +4040,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_cheartwood_sum")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4047,6 +4051,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_csapwood_sum")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4057,6 +4062,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_csapwood_sum_old")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4067,6 +4073,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_densindiv")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4077,6 +4084,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_height_mean")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4087,6 +4095,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_height_max")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4097,6 +4106,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_basal_area")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4107,6 +4117,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_sapwood_loss")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4117,6 +4128,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area_loss")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4127,6 +4139,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_stress_mortality")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4137,6 +4150,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_crowding_mortality")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4147,6 +4161,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_fire_mortality")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4157,6 +4172,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_cat_mortality")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4167,6 +4183,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_res_mortality")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4177,6 +4194,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_growth")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4187,6 +4205,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_area_growth")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4197,6 +4216,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_crown_cover")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4207,6 +4227,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_crown_area")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4217,6 +4238,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_crown_volume")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4227,6 +4249,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4237,6 +4260,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_sapwood_area_old")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      dat = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4247,6 +4271,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_KClump")') n  
       call histwrt(dat,vname,idnc,iarch,local,.true.)
+      datage = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4259,6 +4284,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_freq_age")') n
       call histwrt(datage,vname,idnc,iarch,local,.true.)
+      datage = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4272,6 +4298,7 @@ if ( cable_pop==1 ) then
       write(vname,'("t",I1.1,"_pop_grid_biomass_age")') n
       call histwrt(datage,vname,idnc,iarch,local,.true.)
       do ll = 1,POP_NLAYER
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4284,6 +4311,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4296,6 +4324,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4308,6 +4337,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4320,6 +4350,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do hh = 1,POP_HEIGHT_BINS
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4332,6 +4363,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do hh = 1,POP_HEIGHT_BINS
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4344,6 +4376,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do hh = 1,POP_HEIGHT_BINS
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4356,6 +4389,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do hh = 1,POP_HEIGHT_BINS
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4368,6 +4402,7 @@ if ( cable_pop==1 ) then
         call histwrt(dat,vname,idnc,iarch,local,.true.)
       end do
       do dd = 1,POP_NDISTURB
+        dat = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4381,6 +4416,7 @@ if ( cable_pop==1 ) then
       end do
     end if
     if ( itype==-1 .or. diaglevel_pop>=9 ) then !just for restart file
+      datpatch = 0._8  
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4393,6 +4429,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_id")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4405,6 +4442,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_freq")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4417,6 +4455,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_freq_old")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4429,6 +4468,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_factor_recruit")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4441,6 +4481,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_pgap")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4453,6 +4494,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_lai")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4465,6 +4507,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_biomass")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4477,6 +4520,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_biomass_old")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)    
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4489,6 +4533,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4501,6 +4546,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_heartwood")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4513,6 +4559,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_old")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4525,6 +4572,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4537,6 +4585,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area_old")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4549,6 +4598,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_stress_mortality")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4561,6 +4611,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_fire_mortality")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4573,6 +4624,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_cat_mortality")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4580,11 +4632,12 @@ if ( cable_pop==1 ) then
         je = tdata(tile)%poffset + tdata(tile)%mp_pop
         do k = 1,POP_NPATCH
           dat_in(js:je) = pop(tile)%pop_grid(:)%patch(k)%crowding_mortality 
-          call pop_unpack_t(dat_in(js:je),datpatch(ie:ie,k),n,tile)
+          call pop_unpack_t(dat_in(js:je),datpatch(is:ie,k),n,tile)
         end do
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_crowding_mortality")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4597,6 +4650,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_cpc")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4609,6 +4663,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_mortality")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4621,6 +4676,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_loss")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4633,6 +4689,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_sapwood_area_loss")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4645,6 +4702,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_growth")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4657,6 +4715,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_area_growth")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4669,6 +4728,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_NPP")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4681,6 +4741,7 @@ if ( cable_pop==1 ) then
       end do
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_respiration")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
+      datpatch = 0._8
       do tile = 1,ntiles
         is = (tile-1)*imax + 1
         ie = tile*imax
@@ -4694,6 +4755,7 @@ if ( cable_pop==1 ) then
       write(vname,'("t",I1.1,"_pop_grid_patch_frac_light_uptake")') n
       call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       do dd = 1,POP_NDISTURB  
+        datpatch = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4708,6 +4770,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do dd = 1,POP_NDISTURB 
+        datpatch = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4722,6 +4785,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do dd = 1,POP_NDISTURB 
+        datpatch = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4736,6 +4800,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do dd = 1,POP_NDISTURB  
+        datpatch = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4750,6 +4815,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do dd = 1,POP_NDISTURB
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4764,6 +4830,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4778,6 +4845,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4792,6 +4860,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4806,6 +4875,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4820,6 +4890,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpatch = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4834,6 +4905,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpatch,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4850,6 +4922,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4866,6 +4939,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4882,6 +4956,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4898,6 +4973,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4914,6 +4990,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4930,6 +5007,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4946,6 +5024,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4962,6 +5041,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4978,6 +5058,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -4994,6 +5075,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5010,6 +5092,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5026,6 +5109,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5042,6 +5126,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5058,6 +5143,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5074,6 +5160,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5090,6 +5177,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5106,6 +5194,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5122,6 +5211,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5138,6 +5228,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8  
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax
@@ -5154,6 +5245,7 @@ if ( cable_pop==1 ) then
         call histwrt(datpc,vname,idnc,iarch,local,.true.)
       end do
       do ll = 1,POP_NLAYER
+        datpc = 0._8
         do tile = 1,ntiles
           is = (tile-1)*imax + 1
           ie = tile*imax

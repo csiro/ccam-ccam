@@ -966,10 +966,10 @@ if ( mp_global>0 ) then
           mp_POP_tile = 0
         end if
         tdata(tile)%mp_pop = mp_POP_tile
-        mp_pop = mp_pop + mp_pop_tile
+        mp_pop = mp_pop + mp_POP_tile
         
-        allocate( Iwood(mp_POP_tile), disturbance_interval(mp_POP_tile,2) )        
         allocate( tdata(tile)%pmap(imax,maxtile) )
+        allocate( Iwood(mp_POP_tile), disturbance_interval(mp_POP_tile,2) )        
         tdata(tile)%pmap = .false.
 
         ipos = 0
@@ -991,7 +991,17 @@ if ( mp_global>0 ) then
             end if  
           end do    
           tdata(tile)%pind(nb,2) = ipos
-        end do  
+        end do 
+        
+        if ( i /= tdata(tile)%mp ) then
+          write(6,*) "ERROR: i is invalid during POP mapping"
+          call ccmpi_abort(-1)
+        end if
+        
+        if ( ipos /= tdata(tile)%mp_pop ) then
+          write(6,*) "ERROR: ipos is invalid during POP mapping"
+          call ccmpi_abort(-1)
+        end if
         
         if ( mp_POP_tile > 0 ) then
           disturbance_interval(1:mp_POP_tile,1) = veg(tile)%disturbance_interval(Iwood(1:mp_POP_tile),1)  
